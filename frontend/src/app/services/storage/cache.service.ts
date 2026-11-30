@@ -5,6 +5,7 @@ import {
   Failable,
   HasFailed,
 } from 'picsur-shared/dist/types/failable';
+import { deploymentStorageKey } from './storage-key';
 import { Logger } from '../logger/logger.service';
 
 interface dataWrapper<T> {
@@ -19,18 +20,25 @@ export class CacheService {
   private readonly logger = new Logger(CacheService.name);
 
   private readonly cacheExpiresMS = 1000 * 60 * 60;
+  private readonly prefix = deploymentStorageKey('cache:');
   private cacheVersion = '0.0.0';
 
   constructor(@Inject(WA_SESSION_STORAGE) private readonly storage: Storage) {}
 
   public setVersion(version: string): void {
-    if (version !== this.cacheVersion) this.clear();
+    if (this.storage.getItem(this.prefix + 'version') !== version) {
+      this.clear();
+      this.storage.setItem(this.prefix + 'version', version);
+    }
 
     this.cacheVersion = version;
   }
 
   public clear(): void {
-    this.storage.clear();
+    for (let index = this.storage.length - 1; index >= 0; index--) {
+      const key = this.storage.key(index);
+      if (key?.startsWith(this.prefix)) this.storage.removeItem(key);
+    }
   }
 
   public set<T>(key: string, value: T): void {
@@ -84,6 +92,6 @@ export class CacheService {
   }
 
   private transformKey(key: string): string {
-    return `${this.cacheVersion}-${key}`;
+    return `${this.prefix}${this.cacheVersion}-${key}`;
   }
 }

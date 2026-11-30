@@ -160,6 +160,8 @@ services:
       PICSUR_BASE_PATH: /picsur
 ```
 
+Browser logins and cached server settings are scoped to the installation path. After upgrading from a version that shared these across the whole origin, sign in once at each installation.
+
 The path can contain multiple segments, such as `/apps/picsur`. Its first segment must not be `api`, `i`, `assets`, or `media`, which Picsur uses for its own routes and files.
 
 The reverse proxy can pass the path on or remove it. With Nginx:

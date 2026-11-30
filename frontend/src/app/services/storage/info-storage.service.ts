@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { ServerInfo } from '../../models/dto/server-info.dto';
+import { deploymentStorageKey } from './storage-key';
 import { Logger } from '../logger/logger.service';
 
 @Injectable({
@@ -8,7 +9,7 @@ import { Logger } from '../logger/logger.service';
 export class InfoStorageService {
   private readonly logger = new Logger(InfoStorageService.name);
 
-  private readonly storageKey = 'server-info';
+  private readonly storageKey = deploymentStorageKey('server-info');
   private info: ServerInfo | null = null;
 
   constructor() {

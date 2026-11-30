@@ -24,6 +24,7 @@
 - Opening Picsur preserves session storage owned by other apps on the same origin.
 - The viewer, gallery and albums release preview memory when replacing an image or leaving the page.
 - Downloads and native file sharing use the reported image type and filename.
+- Installations under different paths keep separate browser logins and server settings. Sign in once at each installation after upgrading.
 
 ## 0.7.2
 

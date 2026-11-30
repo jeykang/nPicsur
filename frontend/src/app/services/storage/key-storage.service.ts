@@ -1,36 +1,21 @@
 import { Injectable } from '@angular/core';
+import { deploymentStorageKey } from './storage-key';
 
 @Injectable({
   providedIn: 'root',
 })
 export class KeyStorageService {
-  private key: string | null = null;
+  private readonly storageKey = deploymentStorageKey('apiKey');
 
-  constructor() {
-    this.load();
+  public get(): string | null {
+    return localStorage.getItem(this.storageKey);
   }
 
-  private load() {
-    this.key = localStorage.getItem('apiKey');
+  public set(key: string): void {
+    localStorage.setItem(this.storageKey, key);
   }
 
-  private store() {
-    if (this.key) localStorage.setItem('apiKey', this.key);
-    else localStorage.removeItem('apiKey');
-  }
-
-  public get() {
-    setTimeout(this.load.bind(this), 0);
-    return this.key;
-  }
-
-  public set(key: string) {
-    this.key = key;
-    this.store();
-  }
-
-  public clear() {
-    this.key = null;
-    this.store();
+  public clear(): void {
+    localStorage.removeItem(this.storageKey);
   }
 }

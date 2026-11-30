@@ -117,6 +117,34 @@ export class ImageStorageMaintenanceService {
   public async migrate(
     options: MigrationOptions = {},
   ): Promise<MigrationResult> {
+    const runner = this.fileRepo.manager.dataSource.createQueryRunner();
+    await runner.connect();
+    try {
+      const [{ locked }] = await runner.query(
+        "SELECT pg_try_advisory_lock(hashtext('picsur.storage.migrate')) AS locked",
+      );
+      if (!locked) throw new Error('A storage migration is already running');
+      try {
+        return await this.migrateFiles(
+          options,
+          runner.manager.getRepository(EImageFileBackend),
+          runner.manager.getRepository(EImageDerivativeBackend),
+        );
+      } finally {
+        await runner.query(
+          "SELECT pg_advisory_unlock(hashtext('picsur.storage.migrate'))",
+        );
+      }
+    } finally {
+      await runner.release();
+    }
+  }
+
+  private async migrateFiles(
+    options: MigrationOptions,
+    files: Repository<EImageFileBackend>,
+    derivatives: Repository<EImageDerivativeBackend>,
+  ): Promise<MigrationResult> {
     const { batchSize = 50, onProgress, shouldStop = () => false } = options;
     const target = this.storages.writeTarget;
     const result: MigrationResult = {
@@ -129,7 +157,7 @@ export class ImageStorageMaintenanceService {
 
     let lastId = '00000000-0000-0000-0000-000000000000';
     while (!result.stopped) {
-      const rows: FileRow[] = await this.fileRepo
+      const rows: FileRow[] = await files
         .createQueryBuilder('file')
         .select('file._id', 'id')
         .addSelect('file.image_id', 'image_id')
@@ -155,7 +183,7 @@ export class ImageStorageMaintenanceService {
           result.stopped = true;
           break;
         }
-        const moved = await this.move(row, target);
+        const moved = await this.move(row, target, files);
         if (moved === false) {
           result.failed++;
         } else {
@@ -182,6 +210,7 @@ export class ImageStorageMaintenanceService {
         ? 'storage IS NOT NULL'
         : 'storage IS DISTINCT FROM :target',
       { target: target?.driver },
+      derivatives,
     );
     return result;
   }
@@ -270,6 +299,7 @@ export class ImageStorageMaintenanceService {
   private async move(
     row: FileRow,
     target: ExternalStorage | null,
+    files: Repository<EImageFileBackend>,
   ): Promise<number | false> {
     const failed = (reason: Failure) => {
       reason.print(this.logger, { prefix: `Image ${row.image_id}:` });
@@ -280,7 +310,7 @@ export class ImageStorageMaintenanceService {
     const source = row.storage === null ? null : this.storages.get(row.storage);
     let data: Buffer;
     if (row.storage === null) {
-      const withData = await this.fileRepo
+      const withData = await files
         .createQueryBuilder('file')
         .select('file.data', 'data')
         .where('file._id = :id', { id: row.id })
@@ -313,7 +343,7 @@ export class ImageStorageMaintenanceService {
     }
 
     // Only when it is still where it was read from
-    const update = this.fileRepo
+    const update = files
       .createQueryBuilder()
       .update()
       .set(
@@ -352,8 +382,9 @@ export class ImageStorageMaintenanceService {
   private async dropDerivatives(
     condition: string,
     parameters: Record<string, unknown>,
+    derivatives = this.derivativeRepo,
   ): Promise<number> {
-    const result = await this.derivativeRepo
+    const result = await derivatives
       .createQueryBuilder()
       .delete()
       .where(condition, parameters)

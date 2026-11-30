@@ -74,6 +74,21 @@ describe('image storage', () => {
     s3?.destroy();
   });
 
+  it('does not start another migration while a worker holds the database lock', async () => {
+    await db.query(
+      "SELECT pg_advisory_lock(hashtext('picsur.storage.migrate'))",
+    );
+    try {
+      const busy = await cli(['storage', 'migrate']);
+      expect(busy.code).not.toBe(0);
+      expect(busy.output).toContain('A storage migration is already running');
+    } finally {
+      await db.query(
+        "SELECT pg_advisory_unlock(hashtext('picsur.storage.migrate'))",
+      );
+    }
+  });
+
   async function fileRows(imageId: string) {
     const result = await db.query(
       `SELECT variant, data IS NOT NULL AS in_db, storage, storage_key

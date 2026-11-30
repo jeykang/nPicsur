@@ -9,6 +9,7 @@
 ### Fixed
 
 - Public addresses ending in `/` no longer produce broken image and album links in the frontend.
+- The CLI and admin page coordinate storage migrations so overlapping runs preserve image files.
 
 ## 0.7.2
 

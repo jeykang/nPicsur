@@ -92,8 +92,7 @@
         <span class="grow">
           Saved settings override these environment variables:
           @for (env of overriddenEnv; track env; let last = $last) {
-            <code>{{ env }}</code
-            >{{ last ? '' : ', ' }}
+            <code>{{ env }}</code>{{ last ? '' : ', ' }}
           }
         </span>
         <button

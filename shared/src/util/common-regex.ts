@@ -1,5 +1,12 @@
 export const AlphaNumericRegex = /^[a-zA-Z0-9]+$/;
-export const SemVerRegex = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+// SemVer 2.0 prohibits leading zeroes in numeric release and prerelease fields.
+const versionNumber = /(?:0|[1-9]\d*)/.source;
+const prerelease = `(?:${versionNumber}|\\d*[A-Za-z-][A-Za-z0-9-]*)`;
+export const SemVerRegex = new RegExp(
+  `^${versionNumber}\\.${versionNumber}\\.${versionNumber}` +
+    `(?:-${prerelease}(?:\\.${prerelease})*)?` +
+    /(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?$/.source,
+);
 export const URLRegex =
   /((([A-Za-z]{3,9}:(?:\/\/)?)(?:[\-;:&=\+\$,\w]+@)?[A-Za-z0-9\.\-]+|(?:www\.|[\-;:&=\+\$,\w]+@)[A-Za-z0-9\.\-]+)((?:\/[\+~%\/\.\w\-_]*)?\??(?:[\-\+=&;%@\.\w_]*)#?(?:[\.\!\/\\\w]*))?)/;
 export const UUIDRegex =

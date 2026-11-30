@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
+  DestroyRef,
   Component,
   OnDestroy,
   OnInit,
@@ -62,6 +63,7 @@ export class ViewComponent implements OnInit, OnDestroy {
     private readonly errorService: ErrorService,
     private readonly utilService: UtilService,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly destroyRef: DestroyRef,
   ) {}
 
   private id = '';
@@ -200,10 +202,16 @@ export class ViewComponent implements OnInit, OnDestroy {
   private subscribeTimeout(expires_at: Date | null) {
     if (this.expires_timeout !== null) this.expires_timeout.unsubscribe();
 
-    if (expires_at === null) return;
+    if (expires_at === null || this.destroyRef.destroyed) return;
 
-    this.expires_timeout = timer(expires_at).subscribe(() => {
+    const remaining = expires_at.getTime() - Date.now();
+    if (remaining <= 0) {
       this.errorService.quitWarn('Image expired', this.logger);
-    });
+      return;
+    }
+    // Browser timer delays are signed 32-bit milliseconds.
+    this.expires_timeout = timer(Math.min(remaining, 0x7fffffff)).subscribe(
+      () => this.subscribeTimeout(expires_at),
+    );
   }
 }

@@ -19,6 +19,7 @@
 - Direct image links and metadata stop working at the configured expiry, even before scheduled cleanup.
 - The Docker health check follows the configured internal listening port.
 - Release candidates can report their version through the server info and health endpoint.
+- Images with a one-month expiry open normally in the viewer.
 
 ## 0.7.2
 

@@ -249,7 +249,7 @@ describe('image upload and retrieval', () => {
     expect(res.headers.get('cross-origin-resource-policy')).toBe(
       'cross-origin',
     );
-    expect(res.headers.get('cache-control')).toMatch(/max-age=\d+/);
+    expect(res.headers.get('cache-control')).toBe('private, no-cache');
   });
 
   it('rejects malformed image ids', async () => {
@@ -431,7 +431,7 @@ describe('image editing parameters', () => {
 });
 
 describe('caching', () => {
-  const Month = 'public, max-age=2592000';
+  const cachePolicy = 'private, no-cache';
   const env = inject('serverEnv');
   // The directory is only reachable from here when the server is not in a
   // container
@@ -484,7 +484,7 @@ describe('caching', () => {
     for (const path of ['.png', '.webp', '.png?width=32']) {
       const res = await get(`/i/${imageId}${path}`);
       expect(res.status, path).toBe(200);
-      expect(res.headers.get('cache-control'), path).toBe(Month);
+      expect(res.headers.get('cache-control'), path).toBe(cachePolicy);
       expect(res.headers.get('etag'), path).toMatch(
         new RegExp(`^W/"${imageId}-[0-9a-f]{16}"$`),
       );
@@ -505,7 +505,7 @@ describe('caching', () => {
     expect(tagged.status).toBe(304);
     expect(tagged.body.length).toBe(0);
     expect(tagged.headers.get('etag')).toBe(etag);
-    expect(tagged.headers.get('cache-control')).toBe(Month);
+    expect(tagged.headers.get('cache-control')).toBe(cachePolicy);
 
     const dated = await get(`/i/${imageId}.webp`, {
       'If-Modified-Since': first.headers.get('last-modified')!,
@@ -653,11 +653,9 @@ describe('caching', () => {
     );
 
     const res = await get(`/i/${id}.png`);
-    const maxAge = Number(
-      /^public, max-age=(\d+)$/.exec(res.headers.get('cache-control')!)?.[1],
-    );
-    expect(maxAge).toBeLessThanOrEqual(60 * 60);
-    expect(maxAge).toBeGreaterThan(60 * 60 - 60);
+    expect(res.headers.get('cache-control')).toBe(cachePolicy);
+    const authenticated = await user.client.head(`/i/${id}.png`);
+    expect(authenticated.headers.get('cache-control')).toBe(cachePolicy);
   });
 
   it('tags originals by their image', async () => {

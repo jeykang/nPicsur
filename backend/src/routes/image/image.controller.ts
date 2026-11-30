@@ -28,15 +28,9 @@ import { BrandMessageType, GetBrandMessage } from '../../util/branding.js';
 import { IsNotModified } from '../../util/not-modified.js';
 import { StreamReady } from '../../util/stream-ready.js';
 
-// Images never change, so they can be cached for a month
-const MaxAge = 30 * 24 * 60 * 60;
-
-// How long a copy of an image may be used without asking again, and what is
-// asked with to find out whether it is still current
 interface Validators {
   etag: string;
   lastModified: Date;
-  maxAge: number;
   // What HEAD answers with, without converting the image
   mime: string;
 }
@@ -163,7 +157,6 @@ export class ImageController {
 
     const common = {
       lastModified: image.created,
-      maxAge: MaxAgeUntil(image.expires_at),
     };
 
     if (fullid.variant === ImageEntryVariant.ORIGINAL) {
@@ -185,7 +178,8 @@ export class ImageController {
   }
 
   private setValidators(res: FastifyReply, validators: Validators) {
-    res.header('Cache-Control', `public, max-age=${validators.maxAge}`);
+    // Viewing permission and expiry can change while the bytes stay the same.
+    res.header('Cache-Control', 'private, no-cache');
     res.header('ETag', validators.etag);
     res.header('Last-Modified', validators.lastModified.toUTCString());
   }
@@ -201,11 +195,4 @@ export class ImageController {
     res.type(message.type);
     return message.data;
   }
-}
-
-// A month, or until the image expires when that is sooner
-function MaxAgeUntil(expiresAt: Date | null): number {
-  if (expiresAt === null) return MaxAge;
-  const left = Math.floor((expiresAt.getTime() - Date.now()) / 1000);
-  return Math.min(MaxAge, Math.max(0, left));
 }

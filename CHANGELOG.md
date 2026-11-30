@@ -11,6 +11,7 @@
 - Public addresses ending in `/` no longer produce broken image and album links in the frontend.
 - The CLI and admin page coordinate storage migrations so overlapping runs preserve image files.
 - Browsers revalidate cached images with Picsur before reuse. Shared caches may no longer store image responses. On restricted installations, purge images already held in a reverse proxy or CDN when upgrading.
+- Failed uploads roll back their image and file records, including when saving the optional original fails.
 
 ## 0.7.2
 

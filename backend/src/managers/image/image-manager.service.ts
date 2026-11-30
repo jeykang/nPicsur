@@ -159,34 +159,27 @@ export class ImageManagerService {
       return filename.substring(0, index);
     })();
 
-    // Save processed to db
-    const imageEntity = await this.imagesService.create(
+    const files = [
+      {
+        variant: ImageEntryVariant.MASTER,
+        data: processResult.image,
+        filetype: processResult.filetype,
+      },
+    ];
+    if (keepOriginal) {
+      files.push({
+        variant: ImageEntryVariant.ORIGINAL,
+        data: image,
+        filetype: fileType.identifier,
+      });
+    }
+    return this.imagesService.create(
       userid,
       name,
       withDeleteKey,
       expiresAt,
+      files,
     );
-    if (HasFailed(imageEntity)) return imageEntity;
-
-    const imageFileEntity = await this.imageFilesService.setFile(
-      imageEntity.id,
-      ImageEntryVariant.MASTER,
-      processResult.image,
-      processResult.filetype,
-    );
-    if (HasFailed(imageFileEntity)) return imageFileEntity;
-
-    if (keepOriginal) {
-      const originalFileEntity = await this.imageFilesService.setFile(
-        imageEntity.id,
-        ImageEntryVariant.ORIGINAL,
-        image,
-        fileType.identifier,
-      );
-      if (HasFailed(originalFileEntity)) return originalFileEntity;
-    }
-
-    return imageEntity;
   }
 
   // What the image converted to this file type with these options is cached

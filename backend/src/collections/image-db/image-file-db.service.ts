@@ -11,7 +11,7 @@ import {
   FT,
   HasFailed,
 } from 'picsur-shared/dist/types/failable';
-import { QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { EImageDerivativeBackend } from '../../database/entities/images/image-derivative.entity.js';
 import { EImageFileBackend } from '../../database/entities/images/image-file.entity.js';
 import { ExternalStorage } from '../external-storage/external-storage.js';
@@ -53,6 +53,12 @@ interface StoredLocation {
   storage_key: string | null;
 }
 
+export interface UploadFile {
+  variant: ImageEntryVariant;
+  data: Buffer;
+  filetype: string;
+}
+
 // Keeps track of the files belonging to an image (the master and possibly
 // the original upload) and of cached derivatives. Their data lives in the
 // database, in a bucket or in a directory, depending on the configured
@@ -74,9 +80,8 @@ export class ImageFileDBService {
   // Files are only written once, when an image is uploaded
   public async setFile(
     imageId: string,
-    variant: ImageEntryVariant,
-    file: Buffer,
-    filetype: string,
+    { variant, data, filetype }: UploadFile,
+    manager: EntityManager,
   ): AsyncFailable<true> {
     const imageFile = new EImageFileBackend();
     imageFile.image_id = imageId;
@@ -85,7 +90,7 @@ export class ImageFileDBService {
 
     const location = await this.store(
       (storage) => storage.fileKey(imageId, variant),
-      file,
+      data,
       filetype,
     );
     if (HasFailed(location)) return location;
@@ -94,9 +99,7 @@ export class ImageFileDBService {
     imageFile.storage_key = location.storage_key;
 
     try {
-      await this.imageFileRepo.upsert(imageFile, {
-        conflictPaths: ['image_id', 'variant'],
-      });
+      await manager.save(imageFile);
     } catch (e) {
       return Fail(FT.Database, e);
     }

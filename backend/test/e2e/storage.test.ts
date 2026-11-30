@@ -151,6 +151,34 @@ describe('image storage', () => {
     };
   }
 
+  it('rolls back the complete upload when the original cannot be saved', async () => {
+    const { client: uploader, id: owner } = await createUser(client);
+    expectSuccess(
+      await uploader.post('/api/pref/usr/keep_original', { value: true }),
+    );
+    const png = await makePng();
+    await db.query(
+      "ALTER TABLE e_image_file_backend ADD CONSTRAINT test_original_write CHECK (variant <> 'original') NOT VALID",
+    );
+    try {
+      expect((await uploader.upload(png)).status).toBe(500);
+      const images = await db.query(
+        'SELECT id FROM e_image_backend WHERE user_id = $1',
+        [owner],
+      );
+      expect(images.rows).toEqual([]);
+    } finally {
+      await db.query(
+        'ALTER TABLE e_image_file_backend DROP CONSTRAINT test_original_write',
+      );
+    }
+    const { id } = await uploader.uploadOk(png);
+    expect((await fileRows(id)).map((file) => file.variant)).toEqual([
+      'master',
+      'original',
+    ]);
+  });
+
   it('stores image data where the driver says', async () => {
     const { id } = await client.uploadOk(await makePng(), 'stored.png');
     const [master] = await fileRows(id);

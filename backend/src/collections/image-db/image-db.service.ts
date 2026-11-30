@@ -2,7 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ImageListFilters } from 'picsur-shared/dist/dto/api/image-manage.dto';
 import { ImageEntryVariant } from 'picsur-shared/dist/dto/image-entry-variant.enum';
-import { AsyncFailable, Fail, FT } from 'picsur-shared/dist/types/failable';
+import {
+  AsyncFailable,
+  Fail,
+  FT,
+  IsFailure,
+  ThrowIfFailed,
+} from 'picsur-shared/dist/types/failable';
 import { FindResult } from 'picsur-shared/dist/types/find-result';
 import { generateRandomString } from 'picsur-shared/dist/util/random';
 import { EntityManager, In, LessThan, Repository } from 'typeorm';
@@ -11,7 +17,7 @@ import { EImageFileBackend } from '../../database/entities/images/image-file.ent
 import { EImageBackend } from '../../database/entities/images/image.entity.js';
 import { EUserBackend } from '../../database/entities/users/user.entity.js';
 import { OwnedBy } from '../../util/collection.js';
-import { ImageFileDBService } from './image-file-db.service.js';
+import { ImageFileDBService, UploadFile } from './image-file-db.service.js';
 
 // Deleting an image deletes its rows first, and only then the data in object
 // storage (if any). A failure halfway leaves unused objects behind, instead
@@ -28,9 +34,10 @@ export class ImageDBService {
     userid: string,
     filename: string,
     withDeleteKey: boolean,
-    expiresAt: Date | null = null,
+    expiresAt: Date | null,
+    files: UploadFile[],
   ): AsyncFailable<EImageBackend> {
-    let imageEntity = new EImageBackend();
+    const imageEntity = new EImageBackend();
     imageEntity.user_id = userid;
     imageEntity.created = new Date();
     imageEntity.file_name = filename;
@@ -39,14 +46,25 @@ export class ImageDBService {
     if (withDeleteKey) imageEntity.delete_key = generateRandomString(32);
 
     try {
-      imageEntity = await this.imageRepo.save(imageEntity, {
-        reload: true,
+      return await this.imageRepo.manager.transaction(async (manager) => {
+        const image = await manager.save(imageEntity);
+        try {
+          for (const file of files) {
+            ThrowIfFailed(
+              await this.imageFiles.setFile(image.id, file, manager),
+            );
+          }
+        } catch (error) {
+          // This upload owns its new ID. Roll back every external variant too.
+          await this.imageFiles.deleteStoredData([image.id]);
+          throw error;
+        }
+        if (image.delete_key === null) delete image.delete_key;
+        return image;
       });
-
-      if (imageEntity.delete_key === null) delete imageEntity.delete_key;
-      return imageEntity;
-    } catch (e) {
-      return Fail(FT.Database, e);
+    } catch (error) {
+      // A failure during commit can leave unreferenced external bytes for GC.
+      return IsFailure(error) ? error : Fail(FT.Database, error);
     }
   }
 

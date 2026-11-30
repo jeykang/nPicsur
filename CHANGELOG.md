@@ -20,6 +20,7 @@
 - The Docker health check follows the configured internal listening port.
 - Release candidates can report their version through the server info and health endpoint.
 - Images with a one-month expiry open normally in the viewer.
+- Owners can manage their image and add it to an album when the viewer loads metadata after permissions.
 
 ## 0.7.2
 

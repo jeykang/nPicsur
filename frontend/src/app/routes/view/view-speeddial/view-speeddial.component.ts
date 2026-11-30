@@ -2,12 +2,12 @@ import {
   Component,
   EventEmitter,
   Input,
-  OnInit,
+  inject,
   Output,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { AutoUnsubscribe } from 'ngx-auto-unsubscribe-decorator';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ImageMetaResponse } from 'picsur-shared/dist/dto/api/image.dto';
 import { ImageFileType } from 'picsur-shared/dist/dto/mimes.dto';
 import { Permission } from 'picsur-shared/dist/dto/permissions.enum';
@@ -52,12 +52,30 @@ import { MatIcon } from '@angular/material/icon';
     MatIcon,
   ],
 })
-export class ViewSpeeddialComponent implements OnInit {
+export class ViewSpeeddialComponent {
   private readonly logger = new Logger(ViewSpeeddialComponent.name);
 
-  public canManage = false;
-  // Albums only hold images of their owner
-  public canAddToAlbum = false;
+  private readonly permissions = toSignal(inject(PermissionService).live, {
+    requireSync: true,
+  });
+  private readonly currentUser = toSignal(inject(UserService).live, {
+    requireSync: true,
+  });
+
+  public get canAddToAlbum(): boolean {
+    return (
+      this.user !== null &&
+      this.user.id === this.currentUser()?.id &&
+      this.permissions().includes(Permission.ImageManage)
+    );
+  }
+
+  public get canManage(): boolean {
+    return (
+      this.image !== null &&
+      (this.permissions().includes(Permission.ImageAdmin) || this.canAddToAlbum)
+    );
+  }
 
   @Input() public metadata: ImageMetaResponse | null = null;
   @Output() public metadataChange = new EventEmitter<ImageMetaResponse>();
@@ -73,51 +91,13 @@ export class ViewSpeeddialComponent implements OnInit {
   }
 
   constructor(
-    private readonly permissionService: PermissionService,
     private readonly downloadService: DownloadService,
     private readonly errorService: ErrorService,
     private readonly dialogService: DialogService,
     private readonly imageService: ImageService,
     private readonly utilService: UtilService,
-    private readonly userService: UserService,
     private readonly router: Router,
   ) {}
-
-  ngOnInit(): void {
-    this.subscribePermissions();
-  }
-
-  @AutoUnsubscribe()
-  private subscribePermissions() {
-    this.updatePermissions(this.permissionService.snapshot);
-    return this.permissionService.live.subscribe(
-      this.updatePermissions.bind(this),
-    );
-  }
-
-  private updatePermissions(permissions: string[]) {
-    this.canAddToAlbum =
-      this.user !== null &&
-      permissions.includes(Permission.ImageManage) &&
-      this.user.id === this.userService.snapshot?.id;
-
-    if (permissions.includes(Permission.ImageAdmin)) {
-      this.canManage = true;
-      return;
-    }
-
-    if (this.user === null) return;
-
-    if (
-      permissions.includes(Permission.ImageManage) &&
-      this.user.id === this.userService.snapshot?.id
-    ) {
-      this.canManage = true;
-      return;
-    }
-
-    this.canManage = false;
-  }
 
   download() {
     if (this.image === null) return;

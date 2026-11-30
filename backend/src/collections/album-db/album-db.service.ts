@@ -81,7 +81,7 @@ export class AlbumDbService {
     try {
       const [found, amount] = await this.albumRepo.findAndCount({
         where: OwnedBy(userid),
-        order: { created: 'DESC' },
+        order: { created: 'DESC', id: 'DESC' },
         skip: count * page,
         take: count,
       });

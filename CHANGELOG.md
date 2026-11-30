@@ -25,6 +25,7 @@
 - The viewer, gallery and albums release preview memory when replacing an image or leaving the page.
 - Downloads and native file sharing use the reported image type and filename.
 - Installations under different paths keep separate browser logins and server settings. Sign in once at each installation after upgrading.
+- The album picker and image filter include albums beyond the first 100.
 
 ## 0.7.2
 

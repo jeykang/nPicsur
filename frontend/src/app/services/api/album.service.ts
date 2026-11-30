@@ -17,7 +17,7 @@ import {
   EAlbumSummary,
 } from 'picsur-shared/dist/dto/api/album.dto';
 import { EAlbum } from 'picsur-shared/dist/entities/album.entity';
-import { AsyncFailable } from 'picsur-shared/dist/types/failable';
+import { AsyncFailable, HasFailed } from 'picsur-shared/dist/types/failable';
 import { ApiService } from './api.service';
 
 @Injectable({
@@ -47,6 +47,19 @@ export class AlbumService {
       '/api/album/list',
       { count, page, image_id: imageId },
     ).result;
+  }
+
+  public async listForSelection(
+    imageId?: string,
+  ): AsyncFailable<EAlbumSummary[]> {
+    const albums = new Map<string, EAlbumSummary>();
+    for (let page = 0; ; page++) {
+      const result = await this.list(100, page, imageId);
+      if (HasFailed(result)) return result;
+      for (const album of result.results) albums.set(album.id, album);
+      if (page + 1 >= result.pages || result.results.length === 0)
+        return [...albums.values()];
+    }
   }
 
   public async info(id: string): AsyncFailable<AlbumInfoResponse> {

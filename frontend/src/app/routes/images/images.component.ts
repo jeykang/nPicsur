@@ -271,9 +271,9 @@ export class ImagesComponent implements OnInit {
   }
 
   private async loadAlbums() {
-    const albums = await this.albumService.list(100, 0);
+    const albums = await this.albumService.listForSelection();
     if (HasFailed(albums)) return albums.print(this.logger);
-    this.albums = albums.results;
+    this.albums = albums;
   }
 
   private getFilters(): ImageListFilters {

@@ -66,16 +66,14 @@ export class AddToAlbumDialogComponent implements OnInit {
   }
 
   private async load() {
-    const list = await this.albumService.list(
-      100,
-      0,
+    const list = await this.albumService.listForSelection(
       this.data.imageIds.length === 1 ? this.data.imageIds[0] : undefined,
     );
     if (HasFailed(list)) {
       this.albums = [];
       return this.errorService.showFailure(list, this.logger);
     }
-    this.albums = list.results;
+    this.albums = list;
   }
 
   async toggle(album: EAlbumSummary, change: MatCheckboxChange) {

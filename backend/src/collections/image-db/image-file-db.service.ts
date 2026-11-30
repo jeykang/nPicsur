@@ -285,12 +285,11 @@ export class ImageFileDBService {
   }
 
   // Removes the stored data of images that were deleted from the database
-  public async deleteStoredData(imageIds: string[] | 'all'): Promise<void> {
-    if (imageIds !== 'all' && imageIds.length === 0) return;
+  public async deleteStoredData(imageIds: string[]): Promise<void> {
+    if (imageIds.length === 0) return;
 
     for (const storage of this.storages.configured) {
-      const ids = imageIds === 'all' ? await storage.listImageIds() : imageIds;
-      const result = HasFailed(ids) ? ids : await storage.deleteImages(ids);
+      const result = await storage.deleteImages(imageIds);
       if (HasFailed(result)) {
         // Nothing refers to these files anymore, they only take up space.
         // The storage gc command cleans them up later.

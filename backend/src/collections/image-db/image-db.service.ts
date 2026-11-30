@@ -307,12 +307,17 @@ export class ImageDBService {
       );
 
     try {
-      await this.imageRepo.deleteAll();
+      const deleted = await this.imageRepo
+        .createQueryBuilder()
+        .delete()
+        .returning(['id'])
+        .execute();
+      const rows: { id: string }[] = deleted.raw;
+      await this.imageFiles.deleteStoredData(rows.map((row) => row.id));
     } catch (e) {
       return Fail(FT.Database, e);
     }
 
-    await this.imageFiles.deleteStoredData('all');
     return true;
   }
 

@@ -17,6 +17,7 @@
 - Large collections of expired or migrated image derivatives are cleaned up in batches.
 - Changing a password immediately invalidates earlier browser sessions, including tokens issued in the same second.
 - Direct image links and metadata stop working at the configured expiry, even before scheduled cleanup.
+- The Docker health check follows the configured internal listening port.
 
 ## 0.7.2
 

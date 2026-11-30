@@ -158,7 +158,7 @@ USER node
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
-  CMD wget -q -O /dev/null http://127.0.0.1:8080/api/info || exit 1
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PICSUR_PORT:-8080}/api/info" || exit 1
 
 # Memory settings for V8, measured with Picsur:
 # - The heap for short-lived objects is half its usual size, so Picsur takes

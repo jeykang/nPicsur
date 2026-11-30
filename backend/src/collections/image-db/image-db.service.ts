@@ -47,6 +47,13 @@ export class ImageDBService {
 
     try {
       return await this.imageRepo.manager.transaction(async (manager) => {
+        // Account deletion holds a write lock while collecting image IDs.
+        const owner = await manager.findOne(EUserBackend, {
+          where: { id: userid },
+          select: { id: true },
+          lock: { mode: 'pessimistic_read' },
+        });
+        if (!owner) throw Fail(FT.NotFound, 'Upload owner no longer exists');
         const image = await manager.save(imageEntity);
         try {
           for (const file of files) {

@@ -308,6 +308,53 @@ describe('image storage', () => {
     if (diskConfigured) expect(await diskFiles(id)).toEqual([]);
   });
 
+  it.each([true, false])(
+    'rejects an upload during account deletion (existing preferences: %s)',
+    async (existingPreferences) => {
+      const { client: uploader, id: owner } = await createUser(client);
+      const png = await makePng();
+      // Resolve both lazy defaults before exercising the upload commit.
+      if (existingPreferences) {
+        for (const key of ['keep_original', 'default_expiry']) {
+          expectSuccess(await uploader.get('/api/pref/usr/' + key));
+        }
+      }
+      await db.query('BEGIN');
+      let upload: ReturnType<Client['upload']> | undefined;
+      try {
+        // Hold the same row lock as the account deletion transaction.
+        await db.query(
+          'SELECT id FROM e_user_backend WHERE id = $1 FOR UPDATE',
+          [owner],
+        );
+        upload = uploader.upload(png);
+        await expect
+          .poll(
+            async () => {
+              const waiters = await db.query(
+                'SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))',
+              );
+              return waiters.rows.length;
+            },
+            { timeout: 8000 },
+          )
+          .toBeGreaterThan(0);
+        await db.query('DELETE FROM e_user_backend WHERE id = $1', [owner]);
+        await db.query('COMMIT');
+      } catch (error) {
+        await db.query('ROLLBACK');
+        await upload;
+        throw error;
+      }
+      expect((await upload).status).toBe(404);
+      const images = await db.query(
+        'SELECT id FROM e_image_backend WHERE user_id = $1',
+        [owner],
+      );
+      expect(images.rows).toEqual([]);
+    },
+  );
+
   it('deletes the stored data of deleted users', async () => {
     const user = await createUser(client);
     const { id } = await user.client.uploadOk(await makePng());

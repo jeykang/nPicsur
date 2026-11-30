@@ -17,7 +17,7 @@ import {
   FT,
   HasFailed,
 } from 'picsur-shared/dist/types/failable';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import {
   EUsrPreferenceBackend,
   EUsrPreferenceSchema,
@@ -53,6 +53,10 @@ export class UsrPreferenceDbService {
         conflictPaths: ['key', 'user_id'],
       });
     } catch (e) {
+      // A concurrent account deletion may finish before lazy defaults are saved.
+      if (e instanceof QueryFailedError && e.driverError.code === '23503') {
+        return Fail(FT.NotFound, 'User not found');
+      }
       return Fail(FT.Database, e);
     }
 

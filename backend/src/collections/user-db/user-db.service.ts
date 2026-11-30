@@ -8,6 +8,7 @@ import {
   FT,
   HasFailed,
   HasSuccess,
+  IsFailure,
 } from 'picsur-shared/dist/types/failable';
 import { FindResult } from 'picsur-shared/dist/types/find-result';
 import { generateRandomString } from 'picsur-shared/dist/util/random';
@@ -78,33 +79,32 @@ export class UserDbService {
   // Deletes the user together with their images. Their api keys and
   // preferences are deleted by the database.
   public async delete(uuid: string): AsyncFailable<EUserBackend> {
-    const userToDelete = await this.findOne(uuid);
-    if (HasFailed(userToDelete)) return userToDelete;
-
-    if (UndeletableUsersList.includes(userToDelete.username)) {
-      return Fail(FT.Permission, 'Cannot delete system user');
-    }
-
     let deletedUser: EUserBackend;
     let deletedImages: string[];
     try {
       [deletedUser, deletedImages] =
         await this.usersRepository.manager.transaction(async (manager) => {
+          const userToDelete = await manager.findOne(EUserBackend, {
+            where: { id: uuid },
+            lock: { mode: 'pessimistic_write' },
+          });
+          if (!userToDelete) throw Fail(FT.NotFound, 'User not found');
+          if (UndeletableUsersList.includes(userToDelete.username)) {
+            throw Fail(FT.Permission, 'Cannot delete system user');
+          }
           const images = await this.imageDB.deleteRowsOfUser(uuid, manager);
           const user = await manager.remove(userToDelete);
           return [user, images] as const;
         });
     } catch (e) {
-      return Fail(FT.Database, e);
+      return IsFailure(e) ? e : Fail(FT.Database, e);
     }
 
     // With object storage this takes a request or two per image, which does
     // not have to hold up the response. What fails is logged, and removed by
     // the storage gc command.
     this.imageFiles.deleteStoredData(deletedImages).catch((e) => {
-      this.logger.error(
-        `Deleting the images of ${userToDelete.username}: ${e}`,
-      );
+      this.logger.error(`Deleting the images of ${deletedUser.username}: ${e}`);
     });
 
     return deletedUser;

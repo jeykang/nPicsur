@@ -5,6 +5,8 @@ import {
   ElementRef,
   Input,
   OnChanges,
+  OnDestroy,
+  SimpleChanges,
   ViewChild,
 } from '@angular/core';
 import { FileType, ImageFileType } from 'picsur-shared/dist/dto/mimes.dto';
@@ -33,11 +35,12 @@ enum PicsurImgState {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIcon, MatProgressSpinner, InviewDirective],
 })
-export class PicsurImgComponent implements OnChanges {
+export class PicsurImgComponent implements OnChanges, OnDestroy {
   private readonly logger = new Logger(PicsurImgComponent.name);
 
   @ViewChild('targetcanvas') private canvas: ElementRef<HTMLCanvasElement>;
-  @ViewChild('targetimg') private img: ElementRef<HTMLImageElement>;
+  public objectUrl: string | null = null;
+  private revision = 0;
 
   private isInView = false;
 
@@ -52,11 +55,25 @@ export class PicsurImgComponent implements OnChanges {
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['imageURL']) return;
+    this.releasePreview();
     if (this.isInView) this.reload();
+    else this.state = PicsurImgState.Init;
+  }
+
+  ngOnDestroy(): void {
+    this.releasePreview();
+  }
+
+  private releasePreview(): void {
+    this.revision++;
+    if (this.objectUrl !== null) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = null;
   }
 
   private reload() {
+    const revision = this.revision;
     const url = this.imageURL ?? '';
     if (!URLRegex.test(url)) {
       this.state = PicsurImgState.Loading;
@@ -64,9 +81,9 @@ export class PicsurImgComponent implements OnChanges {
       return;
     }
 
-    this.update(url)
+    this.update(url, revision)
       .then((result) => {
-        if (HasFailed(result)) {
+        if (revision === this.revision && HasFailed(result)) {
           this.state = PicsurImgState.Error;
           this.logger.error(result.getReason());
           this.changeDetector.markForCheck();
@@ -75,28 +92,29 @@ export class PicsurImgComponent implements OnChanges {
       .catch(this.logger.error);
   }
 
-  private async update(url: string): AsyncFailable<void> {
+  private async update(url: string, revision: number): AsyncFailable<void> {
     const filetype = await this.getFileType(url);
+    if (revision !== this.revision) return;
     if (HasFailed(filetype)) return filetype;
 
     if (filetype.identifier === ImageFileType.QOI) {
       const result = await this.qoiWorker.decode(url);
+      if (revision !== this.revision) return;
       if (HasFailed(result)) return result;
 
+      this.state = PicsurImgState.Canvas;
+      this.changeDetector.detectChanges();
       const canvas = this.canvas.nativeElement;
       canvas.height = result.height;
       canvas.width = result.width;
       canvas.getContext('2d')?.putImageData(result.data, 0, 0);
-
-      this.state = PicsurImgState.Canvas;
     } else {
       const result = await this.apiService.getBuffer(url).result;
+      if (revision !== this.revision) return;
       if (HasFailed(result)) return result;
 
-      const img = this.img.nativeElement;
-
       const blob = new Blob([result.buffer]);
-      img.src = URL.createObjectURL(blob);
+      this.objectUrl = URL.createObjectURL(blob);
 
       this.state = PicsurImgState.Image;
     }

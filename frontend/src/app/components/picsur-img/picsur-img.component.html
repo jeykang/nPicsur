@@ -1,6 +1,6 @@
-@if (state === 'canvas' || state === 'loading') {
+@if (state === 'canvas') {
   <canvas
-    [style.display]="state === 'loading' ? 'none' : 'block'"
+    style="display: block"
     height="0"
     width="0"
     role="img"
@@ -9,12 +9,12 @@
   ></canvas>
 }
 
-@if (state === 'image' || state === 'loading') {
+@if (state === 'image' && objectUrl) {
   <img
-    [style.display]="state === 'loading' ? 'none' : 'block'"
+    style="display: block"
     [attr.alt]="alt ?? ''"
     loading="lazy"
-    #targetimg
+    [src]="objectUrl"
   />
 }
 

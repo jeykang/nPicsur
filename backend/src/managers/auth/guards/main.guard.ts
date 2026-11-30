@@ -1,7 +1,7 @@
 import { ExecutionContext, Injectable, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
-import { EUser, EUserSchema } from 'picsur-shared/dist/entities/user.entity';
+import { EUser } from 'picsur-shared/dist/entities/user.entity';
 import {
   AsyncFailable,
   FT,
@@ -12,6 +12,7 @@ import {
 } from 'picsur-shared/dist/types/failable';
 import { makeUnique } from 'picsur-shared/dist/util/unique';
 import { UserDbService } from '../../../collections/user-db/user-db.service.js';
+import { SessionUserSchema } from '../../../models/transformers/user.transformer.js';
 import { Permissions } from '../../../models/constants/permissions.const.js';
 import { isPermissionsArray } from '../../../models/validators/permissions.validator.js';
 
@@ -110,7 +111,7 @@ export class MainAuthGuard extends AuthGuard(['apikey', 'jwt', 'guest']) {
   }
 
   private async validateUser(user: EUser): AsyncFailable<EUser> {
-    const result = EUserSchema.safeParse(user);
+    const result = SessionUserSchema.safeParse(user);
     if (!result.success) {
       return Fail(
         FT.Internal,

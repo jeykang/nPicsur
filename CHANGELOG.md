@@ -15,6 +15,7 @@
 - Deleting an account also covers uploads that are finishing at the same time.
 - A demo reset preserves new uploads saved while it is cleaning up older files.
 - Large collections of expired or migrated image derivatives are cleaned up in batches.
+- Changing a password immediately invalidates earlier browser sessions, including tokens issued in the same second.
 
 ## 0.7.2
 

@@ -1,11 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { Strategy } from 'passport-strategy';
-import { EUser, EUserSchema } from 'picsur-shared/dist/entities/user.entity';
+import { EUser } from 'picsur-shared/dist/entities/user.entity';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
 import { IsApiKey } from 'picsur-shared/dist/validators/api-key.validator';
 import { ApiKeyDbService } from '../../../collections/apikey-db/apikey-db.service.js';
-import { EUserBackend2EUser } from '../../../models/transformers/user.transformer.js';
+import {
+  SessionUserSchema,
+  toSessionUser,
+} from '../../../models/transformers/user.transformer.js';
 
 export const ApiKeyPrefix = 'Api-Key ';
 
@@ -52,9 +55,9 @@ export class ApiKeyStrategy extends PassportStrategy(
       return false;
     }
 
-    const user = EUserBackend2EUser(apikeyResult.user);
+    const user = toSessionUser(apikeyResult.user);
 
-    const userValidation = EUserSchema.safeParse(user);
+    const userValidation = SessionUserSchema.safeParse(user);
     if (!userValidation.success) {
       this.logger.error('Invalid user: ' + JSON.stringify(user));
       return false;

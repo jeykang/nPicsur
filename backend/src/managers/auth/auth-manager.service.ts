@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { JwtData, JwtDataSchema } from 'picsur-shared/dist/dto/jwt.dto';
-import { EUser } from 'picsur-shared/dist/entities/user.entity';
+import type { SessionUser } from '../../models/transformers/user.transformer.js';
 import { AsyncFailable, Fail, FT } from 'picsur-shared/dist/types/failable';
 import { JwtConfigService } from '../../config/late/jwt.config.service.js';
 
@@ -14,9 +14,10 @@ export class AuthManagerService {
     private readonly jwtConfig: JwtConfigService,
   ) {}
 
-  async createToken(user: EUser): AsyncFailable<string> {
+  async createToken(user: SessionUser): AsyncFailable<string> {
     const jwtData: JwtData = {
       uid: user.id,
+      generation: user.generation,
     };
 
     // Validate to be sure, this makes client experience better

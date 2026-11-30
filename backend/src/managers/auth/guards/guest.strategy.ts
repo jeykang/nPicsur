@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { FastifyRequest } from 'fastify';
 import { Strategy } from 'passport-strategy';
 import { EUser } from 'picsur-shared/dist/entities/user.entity';
-import { EUserBackend2EUser } from '../../../models/transformers/user.transformer.js';
+import { toSessionUser } from '../../../models/transformers/user.transformer.js';
 import { GuestService } from '../guest.service.js';
 
 class GuestPassportStrategy extends Strategy {
@@ -30,6 +30,6 @@ export class GuestStrategy extends PassportStrategy(
 
   // Return the guest user created by the guestservice
   override async validate(): Promise<EUser> {
-    return EUserBackend2EUser(await this.guestService.getGuestUser());
+    return toSessionUser(await this.guestService.getGuestUser());
   }
 }

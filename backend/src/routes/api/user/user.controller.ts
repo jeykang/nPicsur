@@ -11,7 +11,7 @@ import {
   UserRegisterRequest,
   UserRegisterResponse,
 } from 'picsur-shared/dist/dto/api/user.dto';
-import type { EUser } from 'picsur-shared/dist/entities/user.entity';
+import type { SessionUser } from '../../../models/transformers/user.transformer.js';
 import { Fail, FT, ThrowIfFailed } from 'picsur-shared/dist/types/failable';
 import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { LoginConfigService } from '../../../config/early/login.config.service.js';
@@ -29,7 +29,10 @@ import { Returns } from '../../../decorators/returns.decorator.js';
 import { AuthManagerService } from '../../../managers/auth/auth-manager.service.js';
 import { ApiKeyPrefix } from '../../../managers/auth/guards/apikey.strategy.js';
 import { Permission } from '../../../models/constants/permissions.const.js';
-import { EUserBackend2EUser } from '../../../models/transformers/user.transformer.js';
+import {
+  EUserBackend2EUser,
+  toSessionUser,
+} from '../../../models/transformers/user.transformer.js';
 
 @Controller('api/user')
 export class UserController {
@@ -45,7 +48,7 @@ export class UserController {
   @Returns(UserLoginResponse)
   @UseLocalAuth(Permission.UserLogin)
   @EasyThrottle(30, 300)
-  async login(@ReqUser() user: EUser): Promise<UserLoginResponse> {
+  async login(@ReqUser() user: SessionUser): Promise<UserLoginResponse> {
     const jwt_token = ThrowIfFailed(await this.authService.createToken(user));
 
     return { jwt_token };
@@ -88,10 +91,12 @@ export class UserController {
   @Returns(UserMeResponse)
   @RequiredPermissions(Permission.UserKeepLogin)
   async me(
-    @ReqUserID() userid: string,
+    @ReqUser() session: SessionUser,
     @Req() req: FastifyRequest,
   ): Promise<UserMeResponse> {
-    const backenduser = ThrowIfFailed(await this.usersService.findOne(userid));
+    const backenduser = ThrowIfFailed(
+      await this.usersService.findOne(session.id),
+    );
 
     const user = EUserBackend2EUser(backenduser);
 
@@ -100,7 +105,7 @@ export class UserController {
     const viaApiKey = req.headers.authorization?.startsWith(ApiKeyPrefix);
     const token = viaApiKey
       ? ''
-      : ThrowIfFailed(await this.authService.createToken(user));
+      : ThrowIfFailed(await this.authService.createToken(session));
 
     return { user, token };
   }
@@ -129,7 +134,7 @@ export class UserController {
 
     // Changing the password logged out every session, this one included
     const jwt_token = ThrowIfFailed(
-      await this.authService.createToken(EUserBackend2EUser(user)),
+      await this.authService.createToken(toSessionUser(user)),
     );
     return { jwt_token };
   }

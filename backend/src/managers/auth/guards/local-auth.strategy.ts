@@ -12,7 +12,7 @@ import {
 import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { LoginConfigService } from '../../../config/early/login.config.service.js';
 import { Permission } from '../../../models/constants/permissions.const.js';
-import { EUserBackend2EUser } from '../../../models/transformers/user.transformer.js';
+import { toSessionUser } from '../../../models/transformers/user.transformer.js';
 
 @Injectable()
 export class LocalAuthStrategy extends PassportStrategy(Strategy, 'local') {
@@ -52,6 +52,6 @@ export class LocalAuthStrategy extends PassportStrategy(Strategy, 'local') {
       throw Fail(FT.Permission, 'This user is not allowed to log in');
     }
 
-    return EUserBackend2EUser(authenticated);
+    return toSessionUser(authenticated);
   }
 }

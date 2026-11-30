@@ -29,7 +29,7 @@ import {
   OidcService,
 } from '../../../managers/auth/oidc.service.js';
 import { Permission } from '../../../models/constants/permissions.const.js';
-import { EUserBackend2EUser } from '../../../models/transformers/user.transformer.js';
+import { toSessionUser } from '../../../models/transformers/user.transformer.js';
 
 // The browser keeps the id of the login it started in this cookie, which only
 // the callback gets
@@ -114,7 +114,7 @@ export class UserOidcController {
     );
     if (result.linked) return { jwt_token: null };
     const jwt_token = ThrowIfFailed(
-      await this.authService.createToken(EUserBackend2EUser(result.user)),
+      await this.authService.createToken(toSessionUser(result.user)),
     );
     return { jwt_token };
   }

@@ -86,9 +86,6 @@ describe('authentication', () => {
     const stolen = user.client.jwt;
     expectSuccess(await user.client.get('/api/user/me'));
 
-    // Tokens only record the second they were made in, tokens from the same
-    // second as the change stay valid
-    await new Promise((resolve) => setTimeout(resolve, 1100));
     expectSuccess(
       await admin.post('/api/user/update', {
         id: user.id,
@@ -112,9 +109,6 @@ describe('authentication', () => {
     const user = await createUser(admin);
     const otherSession = await Client.user(user.username, user.password);
 
-    // Tokens only record the second they were made in, tokens from the same
-    // second as the change stay valid
-    await new Promise((resolve) => setTimeout(resolve, 1100));
     const { jwt_token } = expectSuccess(
       await user.client.post('/api/user/me/password', {
         current_password: user.password,

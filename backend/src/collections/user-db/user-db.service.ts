@@ -128,7 +128,11 @@ export class UserDbService {
     userToModify.roles = this.resultingRoles(userToModify.roles, roles);
 
     try {
-      return await this.usersRepository.save(userToModify);
+      await this.usersRepository.update(
+        { id: uuid },
+        { roles: userToModify.roles },
+      );
+      return await this.findOne(uuid);
     } catch (e) {
       return Fail(FT.Database, e);
     }
@@ -173,20 +177,23 @@ export class UserDbService {
     uuid: string,
     password: string,
   ): AsyncFailable<EUserBackend> {
-    let userToModify = await this.findOne(uuid);
-    if (HasFailed(userToModify)) return userToModify;
-
-    const strength = this.getBCryptStrength();
-    userToModify.hashed_password = await bcrypt.hash(password, strength);
-    userToModify.tokens_valid_after = new Date();
-
+    const hash = await bcrypt.hash(password, this.getBCryptStrength());
     try {
-      userToModify = await this.usersRepository.save(userToModify);
+      return await this.usersRepository.manager.transaction(async (manager) => {
+        const user = await manager.findOne(EUserBackend, {
+          where: { id: uuid },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!user) return Fail(FT.NotFound, 'User not found');
+        user.hashed_password = hash;
+        user.tokens_valid_after = new Date(
+          Math.max(Date.now(), (user.tokens_valid_after?.getTime() ?? 0) + 1),
+        );
+        return await manager.save(user);
+      });
     } catch (e) {
       return Fail(FT.Database, e);
     }
-
-    return userToModify;
   }
 
   // For users changing their own password, which takes the current one.
@@ -264,7 +271,9 @@ export class UserDbService {
     if (!(await bcrypt.compare(password, user.hashed_password)))
       return Fail(FT.Authentication, 'Wrong username or password');
 
-    return await this.findOne(user.id ?? '');
+    // Issue the session for the same credential snapshot we verified.
+    delete user.hashed_password;
+    return user;
   }
 
   // Listing

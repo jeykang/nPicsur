@@ -6,7 +6,7 @@ import { EUser } from 'picsur-shared/dist/entities/user.entity';
 import { ThrowIfFailed } from 'picsur-shared/dist/types/failable';
 import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { JwtAlgorithm } from '../../../config/late/jwt.config.service.js';
-import { EUserBackend2EUser } from '../../../models/transformers/user.transformer.js';
+import { toSessionUser } from '../../../models/transformers/user.transformer.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(JwtPassportStrategy, 'jwt') {
@@ -36,18 +36,15 @@ export class JwtStrategy extends PassportStrategy(JwtPassportStrategy, 'jwt') {
       await this.usersService.findOne(result.data.uid),
     );
 
-    // Tokens from before the password last changed are no longer valid. The
-    // token only has the time in seconds, so a token from the same second as
-    // the change is still accepted, like the one from logging in again.
-    const validAfter = backendUser.tokens_valid_after;
-    if (
-      validAfter &&
-      (result.data.iat ?? 0) < Math.floor(validAfter.getTime() / 1000)
-    ) {
+    const user = toSessionUser(backendUser);
+    const { generation, iat } = result.data;
+    if (generation !== undefined) {
+      if (generation !== user.generation) return false;
+    } else if (user.generation && (iat ?? 0) * 1000 <= user.generation) {
+      // Older tokens have only second-resolution issue times. An ambiguous
+      // token needs a fresh login after a password change.
       return false;
     }
-
-    // And return the user
-    return EUserBackend2EUser(backendUser);
+    return user;
   }
 }

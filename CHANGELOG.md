@@ -23,6 +23,7 @@
 - Owners can manage their image and add it to an album when the viewer loads metadata after permissions.
 - Opening Picsur preserves session storage owned by other apps on the same origin.
 - The viewer, gallery and albums release preview memory when replacing an image or leaving the page.
+- Downloads and native file sharing use the reported image type and filename.
 
 ## 0.7.2
 

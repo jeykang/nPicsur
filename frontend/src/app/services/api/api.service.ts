@@ -203,17 +203,22 @@ export class ApiService {
     });
 
     return MapRunningRequest(response, async (r) => {
-      const mimeType = r.headers['Content-Type']?.toString() ?? 'other/unknown';
-      let name = r.headers['Content-Disposition'];
-      if (!name) {
-        name = url.split('/').pop() ?? 'unnamed';
-      }
+      const headers = r.headers as AxiosResponseHeaders;
+      const mimeType = String(
+        headers.get('content-type') || 'application/octet-stream',
+      )
+        .split(';')[0]
+        .trim();
+      const disposition = String(headers.get('content-disposition') || '');
+      const pathname = new URL(url, this.windowRef.document.baseURI).pathname;
+      let name =
+        downloadFilename(disposition) || pathname.split('/').pop() || 'unnamed';
 
       const filetype = ParseMime2FileType(mimeType);
       if (HasSuccess(filetype)) {
         const ext = FileType2Ext(filetype.identifier);
         if (HasSuccess(ext)) {
-          if (!name.endsWith(ext)) {
+          if (!name.toLowerCase().endsWith('.' + ext.toLowerCase())) {
             name += '.' + ext;
           }
         }
@@ -312,4 +317,26 @@ export class ApiService {
       },
     };
   }
+}
+
+function downloadFilename(disposition: string): string | undefined {
+  let filename: string | undefined;
+  const parameters = /;\s*([\w*-]+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;]*))/g;
+  for (const match of disposition.matchAll(parameters)) {
+    const value = match[2]?.replace(/\\(.)/g, '$1') ?? match[3].trim();
+    const key = match[1].toLowerCase();
+    if (key === 'filename') filename = value;
+    if (key === 'filename*') {
+      const encoded = /^utf-8'[^']*'(.+)$/i.exec(value);
+      if (encoded) {
+        try {
+          filename = decodeURIComponent(encoded[1]);
+          break;
+        } catch {
+          // Use the ordinary filename if the extended parameter is malformed.
+        }
+      }
+    }
+  }
+  return filename?.split(/[\\/]/).pop();
 }

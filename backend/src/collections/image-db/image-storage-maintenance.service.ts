@@ -12,6 +12,7 @@ import { In, Repository } from 'typeorm';
 import { EImageDerivativeBackend } from '../../database/entities/images/image-derivative.entity.js';
 import { EImageFileBackend } from '../../database/entities/images/image-file.entity.js';
 import { EImageBackend } from '../../database/entities/images/image.entity.js';
+import { ImageFileDBService } from './image-file-db.service.js';
 import { ExternalStorage } from '../external-storage/external-storage.js';
 import { ExternalStorageService } from '../external-storage/external-storage.service.js';
 
@@ -73,6 +74,7 @@ export class ImageStorageMaintenanceService {
     @InjectRepository(EImageDerivativeBackend)
     private readonly derivativeRepo: Repository<EImageDerivativeBackend>,
     private readonly storages: ExternalStorageService,
+    private readonly imageFiles: ImageFileDBService,
   ) {}
 
   public async status(): Promise<StorageStatus> {
@@ -205,7 +207,7 @@ export class ImageStorageMaintenanceService {
     }
 
     // Converted versions stored elsewhere are dropped
-    result.droppedDerivatives = await this.dropDerivatives(
+    result.droppedDerivatives = await this.imageFiles.dropDerivatives(
       target === null
         ? 'storage IS NOT NULL'
         : 'storage IS DISTINCT FROM :target',
@@ -220,7 +222,7 @@ export class ImageStorageMaintenanceService {
   public async dropDerivativesIn(
     driver: ExternalStorageDriver,
   ): Promise<number> {
-    return this.dropDerivatives('storage = :driver', { driver });
+    return this.imageFiles.dropDerivatives('storage = :driver', { driver });
   }
 
   // Deletes files that no image refers to anymore. These are left behind when
@@ -375,42 +377,6 @@ export class ImageStorageMaintenanceService {
       if (HasFailed(deleted)) failed(deleted);
     }
     return data.length;
-  }
-
-  // Drops the derivatives matching the condition, and whatever is stored for
-  // them outside the database
-  private async dropDerivatives(
-    condition: string,
-    parameters: Record<string, unknown>,
-    derivatives = this.derivativeRepo,
-  ): Promise<number> {
-    const result = await derivatives
-      .createQueryBuilder()
-      .delete()
-      .where(condition, parameters)
-      .returning(['storage', 'storage_key'])
-      .execute();
-    const rows: { storage: string | null; storage_key: string | null }[] =
-      result.raw;
-
-    const keys = new Map<string, string[]>();
-    for (const row of rows) {
-      if (row.storage === null || row.storage_key === null) continue;
-      keys.set(row.storage, [
-        ...(keys.get(row.storage) ?? []),
-        row.storage_key,
-      ]);
-    }
-    for (const [driver, storageKeys] of keys) {
-      const storage = this.storages.get(driver);
-      if (!storage?.isConfigured) continue;
-      const deleted = await storage.delete(storageKeys);
-      if (HasFailed(deleted)) {
-        deleted.print(this.logger, { prefix: 'Dropping converted versions:' });
-      }
-    }
-
-    return rows.length;
   }
 
   private async referencedKeys(

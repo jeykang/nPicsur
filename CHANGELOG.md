@@ -14,6 +14,7 @@
 - Failed uploads roll back their image and file records, including when saving the optional original fails.
 - Deleting an account also covers uploads that are finishing at the same time.
 - A demo reset preserves new uploads saved while it is cleaning up older files.
+- Large collections of expired or migrated image derivatives are cleaned up in batches.
 
 ## 0.7.2
 

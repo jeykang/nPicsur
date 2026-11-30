@@ -265,23 +265,41 @@ export class ImageFileDBService {
   public async cleanupDerivatives(
     olderThanSeconds: number,
   ): AsyncFailable<number> {
-    let deleted: StoredLocation[];
     try {
-      const result = await this.imageDerivativeRepo
-        .createQueryBuilder()
-        .delete()
-        .where('last_read < :cutoff', {
-          cutoff: new Date(Date.now() - olderThanSeconds * 1000),
-        })
-        .returning(['storage', 'storage_key'])
-        .execute();
-      deleted = result.raw;
+      return await this.dropDerivatives('last_read < :cutoff', {
+        cutoff: new Date(Date.now() - olderThanSeconds * 1000),
+      });
     } catch (e) {
       return Fail(FT.Database, e);
     }
+  }
 
-    await this.deleteStored(deleted);
-    return deleted.length;
+  public async dropDerivatives(
+    condition: string,
+    parameters: Record<string, unknown>,
+    derivatives = this.imageDerivativeRepo,
+  ): Promise<number> {
+    const batchSize = 500;
+    let total = 0;
+    for (;;) {
+      const batch = derivatives
+        .createQueryBuilder('candidate')
+        .select('candidate._id')
+        .where(condition)
+        .orderBy('candidate._id', 'ASC')
+        .limit(batchSize)
+        .setLock('pessimistic_write');
+      const result = await derivatives
+        .createQueryBuilder()
+        .delete()
+        .where(`_id IN (${batch.getQuery()})`, parameters)
+        .returning(['storage', 'storage_key'])
+        .execute();
+      const rows: StoredLocation[] = result.raw;
+      await this.deleteStored(rows);
+      total += rows.length;
+      if (rows.length < batchSize) return total;
+    }
   }
 
   // Removes the stored data of images that were deleted from the database
@@ -354,7 +372,9 @@ export class ImageFileDBService {
     const keys = new Map<string, string[]>();
     for (const { storage, storage_key } of locations) {
       if (storage === null || storage_key === null) continue;
-      keys.set(storage, [...(keys.get(storage) ?? []), storage_key]);
+      const group = keys.get(storage);
+      if (group) group.push(storage_key);
+      else keys.set(storage, [storage_key]);
     }
 
     for (const [driver, storageKeys] of keys) {

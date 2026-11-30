@@ -616,6 +616,19 @@ describe('caching', () => {
     expect(unknown.headers.get('cache-control')).toBe('no-store');
   });
 
+  it('stops serving bytes, validators and metadata at expiry', async () => {
+    const { id } = await user.client.uploadOk(png);
+    const path = `/i/${id}.png`;
+    const etag = (await get(path)).headers.get('etag')!;
+    await db.query(
+      'UPDATE e_image_backend SET expires_at = now() WHERE id = $1',
+      [id],
+    );
+    expect((await get(path, { 'If-None-Match': etag })).status).toBe(404);
+    expect((await Client.guest().head(path)).status).toBe(404);
+    expectFailure(await get(`/i/meta/${id}`), 404, 'notfound');
+  });
+
   it('does not answer 304 for images that were deleted', async () => {
     const { id } = await user.client.uploadOk(png);
     const etag = (await get(`/i/${id}.png`)).headers.get('etag')!;

@@ -11,7 +11,15 @@ import {
 } from 'picsur-shared/dist/types/failable';
 import { FindResult } from 'picsur-shared/dist/types/find-result';
 import { generateRandomString } from 'picsur-shared/dist/util/random';
-import { EntityManager, In, LessThan, Repository } from 'typeorm';
+import {
+  EntityManager,
+  In,
+  IsNull,
+  LessThan,
+  MoreThan,
+  Or,
+  Repository,
+} from 'typeorm';
 import { EAlbumImageBackend } from '../../database/entities/albums/album-image.entity.js';
 import { EImageFileBackend } from '../../database/entities/images/image-file.entity.js';
 import { EImageBackend } from '../../database/entities/images/image.entity.js';
@@ -81,7 +89,11 @@ export class ImageDBService {
   ): AsyncFailable<EImageBackend> {
     try {
       const found = await this.imageRepo.findOne({
-        where: { id, ...OwnedBy(userid) },
+        where: {
+          id,
+          ...OwnedBy(userid),
+          expires_at: Or(IsNull(), MoreThan(new Date())),
+        },
       });
 
       if (!found) return Fail(FT.NotFound, 'Image not found');

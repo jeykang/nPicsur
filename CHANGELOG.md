@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The footer credits Caramel as the creator and jeykang as the maintainer.
+
 ## 0.7.3
 
 ### New

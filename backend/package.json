@@ -24,8 +24,8 @@
     "purge": "rm -rf dist && rm -rf node_modules"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1178.0",
-    "@fastify/helmet": "^13.2.0",
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@fastify/helmet": "^13.2.1",
     "@fastify/multipart": "^10.1.9",
     "@fastify/reply-from": "^12.9.2",
     "@fastify/static": "^10.1.12",
@@ -54,8 +54,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "semver": "^7.8.6",
-    "sharp": "^0.35.5",
-    "typeorm": "^1.1.3",
+    "sharp": "^0.35.6",
+    "typeorm": "^1.1.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -69,11 +69,11 @@
     "@types/passport-strategy": "^0.2.38",
     "@types/pg": "^8.23.1",
     "@types/semver": "^7.8.0",
-    "oidc-provider": "^9.15.1",
-    "prettier": "^3.10.1",
+    "oidc-provider": "^9.16.0",
+    "prettier": "^3.10.2",
     "source-map-support": "^0.5.21",
     "typescript": "~5.9.3",
-    "vite": "^8.4.0",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "engines": {

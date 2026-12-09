@@ -13,8 +13,8 @@
 # not read HEIC (iPhone photos), JPEG XL or JPEG 2000. Only the formats Picsur
 # supports are enabled, loaders for things like PDF, SVG or ImageMagick are
 # left out entirely.
-ARG VIPS_VERSION=8.18.7
-ARG VIPS_SHA256=5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94
+ARG VIPS_VERSION=8.18.8
+ARG VIPS_SHA256=7871fc98498d90879d866b7de46cb52209dc859de7662dd6f596e7b0ff95014b
 
 # ------------------------------------------------------------------------------
 FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS vips

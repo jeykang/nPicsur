@@ -17,6 +17,9 @@ overrides:
   # @nestjs/platform-fastify pins an exact fastify version, which lags behind
   # security releases. One version for everything also keeps the types in sync.
   fastify: ^5.12.5
+  # GHSA-3924-r96c-gp9w, fixed in minimatch 11.0.10. @nestjs/cli 12.0.15 asks
+  # for exactly 11.0.9. Remove once a new @nestjs/cli asks for 11.0.10 or later.
+  '@nestjs/cli>minimatch': ^11.0.10
 
 packageExtensions:
   # @nestjs/platform-fastify 12 imports rxjs without asking for it, so it only

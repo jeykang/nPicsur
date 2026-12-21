@@ -342,7 +342,7 @@ export class ImagesComponent implements OnInit {
 
   viewImage(image: EImage) {
     if (this.selecting) return this.toggleSelected(image);
-    this.router.navigate(['/view', image.id]);
+    this.router.navigate(this.imageService.GetViewRoute(image.id));
   }
 
   // Selecting several images at once ========================================

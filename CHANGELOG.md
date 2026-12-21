@@ -4,6 +4,7 @@
 
 ### Changed
 
+- New image and viewer links use 22-character IDs. Existing links and ShareX configurations still work. Export a new ShareX configuration to get shorter links.
 - The footer credits Caramel as the creator and jeykang as the maintainer.
 
 ### Security

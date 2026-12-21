@@ -482,7 +482,11 @@ Authenticate with either:
 - `Authorization: Bearer <token>`, using a token from `/api/user/login`.
 - `Authorization: Api-Key <key>`, using a key from Settings → API keys.
 
-Upload responses include links to the image. Schema definitions are in `shared`. The original project’s [Postman reference](https://www.postman.com/caramel-team/workspace/picsur/collection/1841871-78e559b6-4f39-4092-87c3-92fa29547d03) covers the older API.
+Upload responses include the viewer URL in `data.links.view` and a direct image URL in `data.links.image`. Both use `data.short_id`, the 22-character, case-sensitive Base64URL encoding of the image UUID’s 16 bytes, without padding. The same image opens with either ID in `/view/<id>`, `/i/<id>.<format>`, and `/i/meta/<id>`. Omitting the extension requests the original file, if saved.
+
+Use the UUID in `data.id` for API operations and deletion links. Existing links and ShareX configurations keep working. Export a new ShareX configuration for shorter links, or use `{json:data.short_id}` in the image and thumbnail URLs of a custom configuration.
+
+Schema definitions are in `shared`. The original project’s [Postman reference](https://www.postman.com/caramel-team/workspace/picsur/collection/1841871-78e559b6-4f39-4092-87c3-92fa29547d03) covers the older API.
 
 ## Credits
 

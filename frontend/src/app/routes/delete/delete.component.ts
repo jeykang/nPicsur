@@ -1,6 +1,7 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
+import { UUIDRegex } from 'picsur-shared/dist/util/common-regex';
 import { ImageService } from '../../services/api/image.service';
 import { Logger } from '../../services/logger/logger.service';
 import { MatButton } from '@angular/material/button';
@@ -53,6 +54,12 @@ export class DeleteComponent implements OnInit {
   }
 
   keep() {
-    this.router.navigate(['/view', this.id], { replaceUrl: true });
+    if (!UUIDRegex.test(this.id)) {
+      this.router.navigate(['/error/404'], { replaceUrl: true });
+      return;
+    }
+    this.router.navigate(this.imageService.GetViewRoute(this.id), {
+      replaceUrl: true,
+    });
   }
 }

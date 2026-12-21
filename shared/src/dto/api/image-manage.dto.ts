@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { EImageSchema } from '../../entities/image.entity.js';
 import { createZodDto } from '../../util/create-zod-dto.js';
+import { ShortImageIdRegex } from '../../util/image-id.js';
 import { IsApiKey } from '../../validators/api-key.validator.js';
 import { IsExpiry } from '../../validators/expiry.validator.js';
 import { IsEntityID } from '../../validators/entity-id.validator.js';
@@ -22,6 +23,8 @@ export const ImageUploadQuerySchema = z.object({
 export class ImageUploadQuery extends createZodDto(ImageUploadQuerySchema) {}
 
 export const ImageUploadResponseSchema = EImageSchema.extend({
+  // For clients such as ShareX that pick their own file extension.
+  short_id: z.string().regex(ShortImageIdRegex),
   delete_key: IsApiKey().optional(),
   // Where it can be found, to share it right away
   links: z.object({

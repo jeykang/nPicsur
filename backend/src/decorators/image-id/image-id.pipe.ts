@@ -1,11 +1,12 @@
 import { Injectable, PipeTransform } from '@nestjs/common';
 import { FT, Fail } from 'picsur-shared/dist/types/failable';
-import { UUIDRegex } from 'picsur-shared/dist/util/common-regex';
+import { ParseImageId } from 'picsur-shared/dist/util/image-id';
 
 @Injectable()
 export class ImageIdPipe implements PipeTransform<string, string> {
   transform(value: string): string {
-    if (UUIDRegex.test(value)) return value;
-    throw Fail(FT.UsrValidation, 'Invalid image id');
+    const id = ParseImageId(value);
+    if (id === null) throw Fail(FT.UsrValidation, 'Invalid image id');
+    return id;
   }
 }

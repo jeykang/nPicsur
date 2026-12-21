@@ -50,9 +50,12 @@ describe('image upload and retrieval', () => {
   it('says where the new image can be found', async () => {
     const base = inject('baseUrl');
     const image = expectSuccess(await user.client.upload(png, 'linked.png'));
+    expect(image.short_id).toBe(
+      Buffer.from(image.id.replaceAll('-', ''), 'hex').toString('base64url'),
+    );
     expect(image.links).toEqual({
-      view: `${base}/view/${image.id}`,
-      image: `${base}/i/${image.id}.png`,
+      view: `${base}/view/${image.short_id}`,
+      image: `${base}/i/${image.short_id}.png`,
       delete: `${base}/api/image/delete/${image.id}/${image.delete_key}`,
     });
     const served = await Client.guest().get(
@@ -64,11 +67,11 @@ describe('image upload and retrieval', () => {
     const tiff = expectSuccess(
       await user.client.upload(await convertTo(png, 'tiff'), 'scan.tiff'),
     );
-    expect(tiff.links.image).toBe(`${base}/i/${tiff.id}.jpg`);
+    expect(tiff.links.image).toBe(`${base}/i/${tiff.short_id}.jpg`);
     const animation = expectSuccess(
       await user.client.upload(await makeAnimatedWebp(), 'moving.webp'),
     );
-    expect(animation.links.image).toBe(`${base}/i/${animation.id}.webp`);
+    expect(animation.links.image).toBe(`${base}/i/${animation.short_id}.webp`);
 
     // At the public address when it is set
     try {
@@ -82,13 +85,58 @@ describe('image upload and retrieval', () => {
         expect(info.host_override).toBe(publicBase);
         const linked = expectSuccess(await user.client.upload(png));
         expect(linked.links).toEqual({
-          view: `${publicBase}/view/${linked.id}`,
-          image: `${publicBase}/i/${linked.id}.png`,
+          view: `${publicBase}/view/${linked.short_id}`,
+          image: `${publicBase}/i/${linked.short_id}.png`,
           delete: `${publicBase}/api/image/delete/${linked.id}/${linked.delete_key}`,
         });
       }
     } finally {
       expectSuccess(await update(admin, { host_override: null }));
+    }
+  });
+
+  it('serves the same image, metadata and validators at old and short URLs', async () => {
+    const { id, short_id } = await user.client.uploadOk(png);
+    const guest = Client.guest();
+    const suffix = '.webp?width=32&shrinkonly=yes';
+    const old = await guest.get(`/i/${id}${suffix}`);
+    const path = `/i/${short_id}${suffix}`;
+    const current = await guest.get(path, { manualRedirect: true });
+    expect(current.status).toBe(200);
+    expect(current.body.equals(old.body)).toBe(true);
+    expect((await metadata(current.body)).width).toBe(32);
+    const etag = old.headers.get('etag')!;
+    expect(current.headers.get('etag')).toBe(etag);
+    const cached = await guest.head(path, {
+      headers: { 'If-None-Match': etag },
+    });
+    expect(cached.status).toBe(304);
+    const meta = expectSuccess(await guest.get(`/i/meta/${short_id}`));
+    expect(meta.image.id).toBe(id);
+    expect(meta.image).not.toHaveProperty('delete_key');
+  });
+
+  it('requires viewing permission with either kind of link', async () => {
+    const { id, short_id } = await user.client.uploadOk(png);
+    const guest = Client.guest();
+    const { permissions } = expectSuccess(
+      await admin.post('/api/roles/info', { name: 'guest' }),
+    );
+    try {
+      expectSuccess(
+        await admin.post('/api/roles/update', {
+          name: 'guest',
+          permissions: permissions.filter((p: string) => p !== 'image-view'),
+        }),
+      );
+      for (const token of [id, short_id]) {
+        expect((await guest.get(`/i/${token}.png`)).status).toBe(403);
+        expect((await guest.get(`/i/meta/${token}`)).status).toBe(403);
+      }
+    } finally {
+      expectSuccess(
+        await admin.post('/api/roles/update', { name: 'guest', permissions }),
+      );
     }
   });
 
@@ -253,6 +301,13 @@ describe('image upload and retrieval', () => {
   });
 
   it('rejects malformed image ids', async () => {
+    for (const path of [
+      '/i/Ej5FZ-ibQtOkVkJmFBdAAB.png',
+      '/i/meta/Ej5FZ-ibQtOkVkJmFBdAAB',
+      '/i/Ej5FZ-ibQtOkVkJmFBdAAA.jpg.png',
+    ]) {
+      expectFailure(await Client.guest().get(path), 400, 'usrvalidation');
+    }
     expectFailure(
       await Client.guest().get('/i/not-an-id.png'),
       400,
@@ -617,16 +672,19 @@ describe('caching', () => {
   });
 
   it('stops serving bytes, validators and metadata at expiry', async () => {
-    const { id } = await user.client.uploadOk(png);
+    const { id, short_id } = await user.client.uploadOk(png);
     const path = `/i/${id}.png`;
     const etag = (await get(path)).headers.get('etag')!;
     await db.query(
       'UPDATE e_image_backend SET expires_at = now() WHERE id = $1',
       [id],
     );
-    expect((await get(path, { 'If-None-Match': etag })).status).toBe(404);
-    expect((await Client.guest().head(path)).status).toBe(404);
-    expectFailure(await get(`/i/meta/${id}`), 404, 'notfound');
+    for (const token of [id, short_id]) {
+      const url = `/i/${token}.png`;
+      expect((await get(url, { 'If-None-Match': etag })).status).toBe(404);
+      expect((await Client.guest().head(url)).status).toBe(404);
+      expectFailure(await get(`/i/meta/${token}`), 404, 'notfound');
+    }
   });
 
   it('does not answer 304 for images that were deleted', async () => {
@@ -677,14 +735,15 @@ describe('caching', () => {
       await client.post('/api/pref/usr/keep_original', { value: true }),
     );
     const jpeg = await makeJpeg();
-    const { id } = await client.uploadOk(jpeg, 'original.jpg');
+    const { id, short_id } = await client.uploadOk(jpeg, 'original.jpg');
 
     const res = await get(`/i/${id}`);
     expect(res.body.equals(jpeg)).toBe(true);
     expect(Number(res.headers.get('content-length'))).toBe(jpeg.length);
     expect(res.headers.get('etag')).toBe(`"${id}-original"`);
 
-    const current = await get(`/i/${id}`, {
+    expect((await get(`/i/${short_id}`)).body.equals(jpeg)).toBe(true);
+    const current = await get(`/i/${short_id}`, {
       'If-None-Match': `"${id}-original"`,
     });
     expect(current.status).toBe(304);

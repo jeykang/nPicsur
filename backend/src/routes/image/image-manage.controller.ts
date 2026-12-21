@@ -37,6 +37,7 @@ import {
   HasFailed,
   ThrowIfFailed,
 } from 'picsur-shared/dist/types/failable';
+import { ShortImageId } from 'picsur-shared/dist/util/image-id';
 import { ParseFileType } from 'picsur-shared/dist/util/parse-mime';
 import { BasePath } from '../../config/base-path.js';
 import { InfoConfigService } from '../../config/late/info.config.service.js';
@@ -111,16 +112,16 @@ export class ImageManageController {
       await this.imagesService.getFileMimes(image.id),
     );
 
-    return { ...image, links: this.links(req, image, fileTypes.master) };
+    return this.uploadResponse(req, image, fileTypes.master);
   }
 
   // Where an image can be found: at the public address when it is set, like
   // in the frontend, otherwise at the one the upload was sent to
-  private links(
+  private uploadResponse(
     req: FastifyRequest,
     image: EImageBackend,
     masterType: string,
-  ): ImageUploadResponse['links'] {
+  ): ImageUploadResponse {
     const base = (
       this.infoConfig.getHostnameOverride() ??
       `${req.protocol}://${req.host}${BasePath()}`
@@ -137,13 +138,20 @@ export class ImageManageController {
           : ImageFileType.JPEG;
     }
     const ext = ThrowIfFailed(FileType2Ext(type));
+    const shortId = ShortImageId(image.id);
 
     return {
-      view: `${base}/view/${image.id}`,
-      image: `${base}/i/${image.id}.${ext}`,
-      ...(image.delete_key
-        ? { delete: `${base}/api/image/delete/${image.id}/${image.delete_key}` }
-        : {}),
+      ...image,
+      short_id: shortId,
+      links: {
+        view: `${base}/view/${shortId}`,
+        image: `${base}/i/${shortId}.${ext}`,
+        ...(image.delete_key
+          ? {
+              delete: `${base}/api/image/delete/${image.id}/${image.delete_key}`,
+            }
+          : {}),
+      },
     };
   }
 

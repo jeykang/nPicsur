@@ -1,23 +1,3 @@
-/*
-{
-  "Version": "14.1.0",
-  "Name": "Picsur",
-  "DestinationType": "ImageUploader",
-  "RequestMethod": "POST",
-  "RequestURL": "https://d290-87-208-4-195.eu.ngrok.io/api/image/upload",
-  "Headers": {
-    "Authorization": "Api-Key Hello"
-  },
-  "Body": "MultipartFormData",
-  "FileFormName": "image",
-  "URL": "https://d290-87-208-4-195.eu.ngrok.io/view/{json:data.id}",
-  "ThumbnailURL": "https://d290-87-208-4-195.eu.ngrok.io/i/{json:data.id}.png?width=256&shrinkonly=yes",
-  "DeletionURL": "https://d290-87-208-4-195.eu.ngrok.io/api/image/delete/{json:data.id}/{json:data.delete_key}",
-  "ErrorMessage": "{json:data.message}"
-}
-
-*/
-
 export interface ShareXObject {
   Version: string;
   Name: string;
@@ -55,12 +35,13 @@ export function BuildShareX(
     },
     Body: 'MultipartFormData',
     FileFormName: 'image',
-    URL: `${host}/i/{json:data.id}${preferredExt}`,
-    ThumbnailURL: `${host}/i/{json:data.id}.jpg?width=128&shrinkonly=yes`,
+    URL: `${host}/i/{json:data.short_id}${preferredExt}`,
+    ThumbnailURL: `${host}/i/{json:data.short_id}.jpg?width=128&shrinkonly=yes`,
     ErrorMessage: '{json:data.message}',
   };
 
   if (canDelete) {
+    // The confirmation endpoint still takes a UUID and the deletion key.
     base.DeletionURL = `${host}/api/image/delete/{json:data.id}/{json:data.delete_key}`;
   }
 

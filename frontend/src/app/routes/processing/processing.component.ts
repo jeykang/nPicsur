@@ -38,6 +38,8 @@ export class ProcessingComponent implements OnInit {
 
     if (HasFailed(id)) return this.errorService.quitFailure(id, this.logger);
 
-    this.router.navigate([`/view/`, id], { replaceUrl: true });
+    this.router.navigate(this.imageService.GetViewRoute(id), {
+      replaceUrl: true,
+    });
   }
 }

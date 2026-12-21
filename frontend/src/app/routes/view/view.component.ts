@@ -18,7 +18,7 @@ import { EImage } from 'picsur-shared/dist/entities/image.entity';
 import { EPublicUser } from 'picsur-shared/dist/entities/user.entity';
 
 import { HasFailed } from 'picsur-shared/dist/types/failable';
-import { UUIDRegex } from 'picsur-shared/dist/util/common-regex';
+import { ParseImageId } from 'picsur-shared/dist/util/image-id';
 import { ParseFileType } from 'picsur-shared/dist/util/parse-mime';
 import { Subscription, timer } from 'rxjs';
 import { ImageService } from '../../services/api/image.service';
@@ -109,6 +109,7 @@ export class ViewComponent implements OnInit, OnDestroy {
 
   private imageLinksCache: Record<string, ImageLinks> = {};
   public get imageLinks(): ImageLinks {
+    if (!this.id) return new ImageLinks();
     if (this.imageLinksCache[this.selectedFormat] !== undefined)
       return this.imageLinksCache[this.selectedFormat];
 
@@ -128,10 +129,11 @@ export class ViewComponent implements OnInit, OnDestroy {
     {
       const params = this.route.snapshot.paramMap;
 
-      this.id = params.get('id') ?? '';
-      if (!UUIDRegex.test(this.id)) {
+      const id = ParseImageId(params.get('id') ?? '');
+      if (id === null) {
         return this.errorService.quitError('Invalid image link', this.logger);
       }
+      this.id = id;
     }
 
     // Get metadata

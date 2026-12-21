@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import pg from 'pg';
 import { beforeAll, describe, expect, inject, it } from 'vitest';
+import { BuildShareX } from '../../../frontend/src/app/routes/settings/sharex/sharex-builder.js';
 import {
   Client,
   createUser,
@@ -35,6 +36,42 @@ describe('api keys', () => {
     // Uploading with an api key is the ShareX use case
     const image = await viaKey.uploadOk(await makePng(), 'sharex.png');
     expect(image.user_id).toBe(userId);
+  });
+
+  it('supports both existing and newly exported ShareX configurations', async () => {
+    const { client } = await createUser(admin);
+    const key = expectSuccess(await client.post('/api/apikeys/create'));
+    const viaKey = Client.withApiKey(key.key);
+    const image = await viaKey.uploadOk(await makePng(), 'sharex.png');
+    // Both existing configs using data.id and new exports can choose a
+    // different format from the upload response's default image link.
+    const host = inject('baseUrl');
+    const config = BuildShareX(host, key.key, '.webp', true, 3600);
+    expect(config.RequestURL).toBe(
+      `${host}/api/image/upload?expires_after=3600`,
+    );
+    expect(config.URL).toBe(`${host}/i/{json:data.short_id}.webp`);
+    expect(config.ThumbnailURL).toBe(
+      `${host}/i/{json:data.short_id}.jpg?width=128&shrinkonly=yes`,
+    );
+    expect(config.DeletionURL).toBe(
+      `${host}/api/image/delete/{json:data.id}/{json:data.delete_key}`,
+    );
+    const guest = Client.guest();
+    for (const token of [image.id, image.short_id]) {
+      const direct = await guest.get(`/i/${token}.webp`);
+      expect(direct.headers.get('content-type')).toBe('image/webp');
+      const thumb = await guest.get(`/i/${token}.jpg?width=128&shrinkonly=yes`);
+      expect(thumb.headers.get('content-type')).toBe('image/jpeg');
+    }
+    const link = await guest.get(
+      `/api/image/delete/${image.id}/${image.delete_key}`,
+      { manualRedirect: true },
+    );
+    expect(link.status).toBe(302);
+    expect(BuildShareX(host, key.key, '.png', false)).not.toHaveProperty(
+      'DeletionURL',
+    );
   });
 
   it('lists, renames and deletes keys', async () => {

@@ -30,6 +30,7 @@ import {
   HasSuccess,
   Open,
 } from 'picsur-shared/dist/types/failable';
+import { ShortImageId } from 'picsur-shared/dist/util/image-id';
 import { ImageUploadRequest } from '../../models/dto/image-upload-request.dto';
 import { ApiService } from './api.service';
 import { InfoService } from './info.service';
@@ -159,6 +160,10 @@ export class ImageService {
 
   // Non api calls
 
+  public GetViewRoute(id: string): string[] {
+    return ['/view', ShortImageId(id)];
+  }
+
   // Use for native images
   public GetImageURL(
     image: string,
@@ -168,7 +173,7 @@ export class ImageService {
     const baseURL = this.infoService.getHostname(allowOverride);
     const extension = FileType2Ext(filetype ?? '');
 
-    return `${baseURL}/i/${image}${
+    return `${baseURL}/i/${ShortImageId(image)}${
       HasSuccess(extension) ? '.' + extension : ''
     }`;
   }

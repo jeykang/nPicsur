@@ -100,7 +100,7 @@ export class GalleryComponent implements OnInit {
   }
 
   viewImage(image: EGalleryImage) {
-    this.router.navigate(['/view', image.id]);
+    this.router.navigate(this.imageService.GetViewRoute(image.id));
   }
 
   gotoPage(page: number) {

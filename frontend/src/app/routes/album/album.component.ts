@@ -158,7 +158,7 @@ export class AlbumComponent implements OnInit {
   }
 
   viewImage(image: EImage) {
-    this.router.navigate(['/view', image.id]);
+    this.router.navigate(this.imageService.GetViewRoute(image.id));
   }
 
   async copyLink() {

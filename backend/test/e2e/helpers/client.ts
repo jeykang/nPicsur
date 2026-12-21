@@ -148,6 +148,7 @@ export class Client {
     }
     return res.json.data as {
       id: string;
+      short_id: string;
       user_id: string;
       file_name: string;
       listed: boolean;

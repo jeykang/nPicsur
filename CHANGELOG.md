@@ -1,15 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.7.4
 
 ### Changed
 
-- New image and viewer links use 22-character IDs. Existing links and ShareX configurations still work. Export a new ShareX configuration to get shorter links.
+- Image and viewer links are 14 characters shorter and work for existing uploads without a migration ([#58](https://github.com/jeykang/nPicsur/issues/58)). Old links and ShareX configurations still work. Export a new ShareX configuration to get shorter links.
+- Upload responses now include `data.short_id`, a case-sensitive, 22-character Base64URL ID. The UUID in `data.id` and deletion links stay the same. See the [API documentation](README.md#api).
 - The footer credits Caramel as the creator and jeykang as the maintainer.
+- The Docker image now runs Node.js 24.24.0.
 
 ### Security
 
 - Updated the Docker image to libvips 8.18.8, which limits the total height of multi-page TIFF, HEIF, WebP, GIF, and JPEG XL images and adds other bounds checks.
+- The static file server now ignores hidden files and directories by default. This also applies to `.well-known` in a custom frontend directory.
+- Updated `minimatch`, `cross-spawn`, and `css-what` and removed an unused copy of `terser` to address security advisories in the server and development tools.
 
 ## 0.7.3
 

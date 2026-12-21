@@ -17,7 +17,7 @@ ARG VIPS_VERSION=8.18.8
 ARG VIPS_SHA256=7871fc98498d90879d866b7de46cb52209dc859de7662dd6f596e7b0ff95014b
 
 # ------------------------------------------------------------------------------
-FROM node:24.23.0-alpine3.24@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS vips
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS vips
 ARG VIPS_VERSION
 ARG VIPS_SHA256
 
@@ -53,7 +53,7 @@ RUN wget -q "https://github.com/libvips/libvips/releases/download/v${VIPS_VERSIO
 # ------------------------------------------------------------------------------
 # The JavaScript does not depend on the platform, so it is built once on the
 # build machine instead of under emulation for every platform.
-FROM --platform=$BUILDPLATFORM node:24.23.0-alpine3.24@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS build
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS build
 
 RUN corepack enable
 WORKDIR /picsur
@@ -100,7 +100,7 @@ RUN cd backend/node_modules/sharp \
  && rm -rf /picsur/node_modules/.pnpm/@img+sharp-*
 
 # ------------------------------------------------------------------------------
-FROM node:24.23.0-alpine3.24@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0
 
 COPY --from=vips /usr/local/lib/ /usr/local/lib/
 COPY --from=deps --chown=root:root /picsur /picsur

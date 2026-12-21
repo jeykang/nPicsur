@@ -6,6 +6,10 @@
 
 - The footer credits Caramel as the creator and jeykang as the maintainer.
 
+### Security
+
+- Updated the Docker image to libvips 8.18.8, which limits the total height of multi-page TIFF, HEIF, WebP, GIF, and JPEG XL images and adds other bounds checks.
+
 ## 0.7.3
 
 ### New

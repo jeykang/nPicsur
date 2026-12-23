@@ -109,13 +109,11 @@
           <h2 class="mat-typography">{{ user?.username }}</h2>
         </div>
       </span>
-      @if (canUpload) {
+      @if (canManageImages) {
         <button mat-menu-item (click)="doImages()">
           <mat-icon fontSet="material-icons-outlined">image</mat-icon>
           <span>My images</span>
         </button>
-      }
-      @if (canManageImages) {
         <button mat-menu-item (click)="doAlbums()">
           <mat-icon fontSet="material-icons-outlined">photo_album</mat-icon>
           <span>My albums</span>

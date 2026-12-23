@@ -10,8 +10,9 @@
           <input
             matInput
             type="text"
+            [attr.maxlength]="MaxFileNameLength"
             [ngModelOptions]="{ standalone: true }"
-            [(ngModel)]="image.file_name"
+            [(ngModel)]="fileName"
           />
         </mat-form-field>
       </div>

@@ -55,6 +55,9 @@ export class GalleryComponent implements OnInit {
   page = 1;
   pages = 1;
 
+  // Counts the lists asked for, an answer is only used for the last one
+  private loads = 0;
+
   constructor(
     private readonly route: ActivatedRoute,
     private readonly router: Router,
@@ -65,14 +68,24 @@ export class GalleryComponent implements OnInit {
 
   ngOnInit() {
     this.subscribeMobile();
-    this.load().catch(this.logger.error);
+    this.subscribePage();
+  }
+
+  // Also changes when going back
+  @AutoUnsubscribe()
+  private subscribePage() {
+    return this.route.paramMap.subscribe((params) => {
+      const page = Number(params.get('page') ?? '');
+      this.page = isNaN(page) || page <= 0 ? 1 : page;
+      this.load().catch(this.logger.error);
+    });
   }
 
   private async load() {
-    const page = Number(this.route.snapshot.paramMap.get('page') ?? '');
-    this.page = isNaN(page) || page <= 0 ? 1 : page;
-
+    const load = ++this.loads;
     const list = await this.imageService.ListGallery(24, this.page - 1);
+    // Another page was asked for in the meantime
+    if (load !== this.loads) return;
     if (HasFailed(list)) {
       this.images = [];
       return this.errorService.showFailure(list, this.logger);
@@ -104,8 +117,6 @@ export class GalleryComponent implements OnInit {
   }
 
   gotoPage(page: number) {
-    this.router.navigate(['/gallery', page]).then(() => {
-      this.load().catch(this.logger.error);
-    });
+    this.router.navigate(['/gallery', page]);
   }
 }

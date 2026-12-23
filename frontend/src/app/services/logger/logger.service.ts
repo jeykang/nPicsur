@@ -8,23 +8,25 @@ export class Logger {
     this.context = { source };
   }
 
-  verbose(...args: any[]) {
+  // These can be passed on by themselves, like in .catch(logger.error)
+
+  readonly verbose = (...args: any[]) => {
     Logger.globalLogger.verbose(args, this.context);
-  }
+  };
 
-  debug(...args: any[]) {
+  readonly debug = (...args: any[]) => {
     Logger.globalLogger.debug(args, this.context);
-  }
+  };
 
-  log(...args: any[]) {
+  readonly log = (...args: any[]) => {
     Logger.globalLogger.log(args, this.context);
-  }
+  };
 
-  warn(...args: any[]) {
+  readonly warn = (...args: any[]) => {
     Logger.globalLogger.warn(args, this.context);
-  }
+  };
 
-  error(...args: any[]) {
+  readonly error = (...args: any[]) => {
     Logger.globalLogger.error(args, this.context);
-  }
+  };
 }

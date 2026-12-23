@@ -73,6 +73,9 @@ export class AlbumComponent implements OnInit {
   page = 1;
   pages = 1;
 
+  // Counts the times this was loaded, an answer is only used for the last one
+  private loads = 0;
+
   constructor(
     private readonly route: ActivatedRoute,
     private readonly router: Router,
@@ -94,17 +97,27 @@ export class AlbumComponent implements OnInit {
   ngOnInit() {
     this.subscribeMobile();
     this.subscribeManage();
-    this.load().catch(this.logger.error);
+    this.subscribePage();
+  }
+
+  // Also changes when going back
+  @AutoUnsubscribe()
+  private subscribePage() {
+    return this.route.paramMap.subscribe((params) => {
+      const page = Number(params.get('page') ?? '');
+      this.page = isNaN(page) || page <= 0 ? 1 : page;
+      this.load().catch(this.logger.error);
+    });
   }
 
   private async load() {
-    const page = Number(this.route.snapshot.paramMap.get('page') ?? '');
-    this.page = isNaN(page) || page <= 0 ? 1 : page;
-
+    const load = ++this.loads;
     const [info, images] = await Promise.all([
       this.albumService.info(this.id),
       this.albumService.images(this.id, 24, this.page - 1),
     ]);
+    // Another page was asked for in the meantime
+    if (load !== this.loads) return;
     if (HasFailed(info)) {
       if (info.getType() === FT.NotFound) {
         return this.router.navigate(['/error/404'], { replaceUrl: true });
@@ -113,6 +126,10 @@ export class AlbumComponent implements OnInit {
     }
     if (HasFailed(images)) {
       return this.errorService.showFailure(images, this.logger);
+    }
+    // There are fewer pages now, like after removing the last image of one
+    if (this.page > 1 && this.page > images.pages) {
+      return this.gotoPage(Math.max(images.pages, 1), true);
     }
 
     this.album = info.album;
@@ -222,11 +239,11 @@ export class AlbumComponent implements OnInit {
     this.album = result;
     this.images = (this.images ?? []).filter((i) => i.id !== image.id);
     this.errorService.success('Image removed from the album');
+    // The next ones move up
+    await this.load();
   }
 
-  gotoPage(page: number) {
-    this.router.navigate(['/album', this.id, page]).then(() => {
-      this.load().catch(this.logger.error);
-    });
+  gotoPage(page: number, replaceUrl = false) {
+    this.router.navigate(['/album', this.id, page], { replaceUrl });
   }
 }

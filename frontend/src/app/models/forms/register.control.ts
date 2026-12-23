@@ -5,15 +5,15 @@ import { Compare } from '../validators/compare.validator';
 import {
   CreatePasswordError,
   CreateUsernameError,
-  PasswordValidators,
+  NewPasswordValidators,
   UsernameValidators,
 } from '../validators/user.validator';
 
 export class RegisterControl {
   public username = new FormControl('', UsernameValidators);
-  public password = new FormControl('', PasswordValidators);
+  public password = new FormControl('', NewPasswordValidators);
   public passwordConfirm = new FormControl('', [
-    ...PasswordValidators,
+    ...NewPasswordValidators,
     Compare(this.password),
   ]);
 

@@ -6,14 +6,14 @@ import {
 import {
   CreatePasswordError,
   CreateUsernameError,
-  PasswordValidators,
+  NewPasswordValidators,
   UsernameValidators,
 } from '../validators/user.validator';
 
 export class UpdateUserControl {
   private id = '';
   public username = new FormControl('', UsernameValidators);
-  public password = new FormControl('', PasswordValidators);
+  public password = new FormControl('', NewPasswordValidators);
   public roles = new FormControl<string[]>([]);
 
   public get usernameValue() {

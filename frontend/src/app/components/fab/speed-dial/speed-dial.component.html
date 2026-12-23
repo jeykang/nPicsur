@@ -23,22 +23,14 @@
       [matTooltip]="tooltip"
       matTooltipPosition="left"
       [matTooltipDisabled]="!openManager.isOpen"
+      [attr.aria-label]="openManager.isOpen ? tooltip : ariaLabel"
       (click)="click()"
-      aria-label=""
     >
-      <mat-icon
-        class="icon-main"
-        fontSet="material-icons-outlined"
-        [aria-label]="ariaLabel"
-      >
+      <mat-icon class="icon-main" fontSet="material-icons-outlined">
         {{ icon }}
       </mat-icon>
       @if (iconHover !== undefined) {
-        <mat-icon
-          class="icon-hover"
-          fontSet="material-icons-outlined"
-          [aria-label]="ariaLabel"
-        >
+        <mat-icon class="icon-hover" fontSet="material-icons-outlined">
           {{ iconHover }}
         </mat-icon>
       }

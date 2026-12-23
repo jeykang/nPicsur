@@ -17,6 +17,8 @@ import {
   makeHevcHeic,
   makeJpeg,
   makePng,
+  makeSolidPng,
+  makeSolidWebp,
   metadata,
   withPngOrientation,
   withWebpOrientation,
@@ -430,6 +432,75 @@ describe('image editing parameters', () => {
       expect(data[i]).toBe(data[i + 1]);
       expect(data[i]).toBe(data[i + 2]);
     }
+  });
+
+  describe('inverting colours', () => {
+    // The first pixel of every frame of 16 by 16 pixels, with its alpha
+    async function firstPixels(image: Buffer): Promise<number[][]> {
+      const pixels = await sharp(image, { animated: true })
+        .ensureAlpha()
+        .raw()
+        .toBuffer();
+      const size = 16 * 16 * 4;
+      return Array.from({ length: pixels.length / size }, (_, frame) => [
+        ...pixels.subarray(frame * size, frame * size + 4),
+      ]);
+    }
+
+    // Lossy formats change colours a little, by less than 5 here, but not alpha
+    const about = ([red, green, blue, alpha]: number[]) => [
+      ...[red, green, blue].map((colour) => expect.closeTo(colour, -1)),
+      alpha,
+    ];
+
+    it.each([
+      ['opaque images', [200, 100, 50, 255], [55, 155, 205]],
+      ['partly transparent images', [200, 100, 50, 100], [55, 155, 205]],
+      ['opaque images in grey', [90, 255], [165, 165, 165]],
+      ['partly transparent images in grey', [90, 100], [165, 165, 165]],
+    ])('leaves the alpha channel of %s alone', async (_, original, colours) => {
+      const png = await makeSolidPng(original);
+      const { channels, hasAlpha } = await metadata(png);
+      expect([channels, hasAlpha]).toEqual([original.length, true]);
+      const { id } = await (await Client.admin()).uploadOk(png);
+
+      const alpha = original[original.length - 1];
+      // Without an alpha channel there is black behind the image
+      const onBlack = colours.map((colour) => (colour * alpha) / 255);
+      const expected = {
+        png: [...colours, alpha],
+        webp: [...colours, alpha],
+        jpg: [...onBlack, 255],
+      };
+      for (const [ext, pixel] of Object.entries(expected)) {
+        const res = await Client.guest().get(`/i/${id}.${ext}?negative=true`);
+        expect(res.status, ext).toBe(200);
+        expect(await firstPixels(res.body), ext).toEqual([about(pixel)]);
+      }
+    });
+
+    it('leaves the alpha channel of animations alone', async () => {
+      const webp = await makeSolidWebp([
+        [200, 100, 50, 255],
+        [10, 20, 30, 100],
+      ]);
+      const { id } = await (await Client.admin()).uploadOk(webp);
+
+      // Turning animations has a step of its own for every frame
+      for (const query of ['negative=true', 'negative=true&rotate=90']) {
+        const asWebp = await Client.guest().get(`/i/${id}.webp?${query}`);
+        expect(await firstPixels(asWebp.body), query).toEqual([
+          about([55, 155, 205, 255]),
+          about([245, 235, 225, 100]),
+        ]);
+
+        // Every pixel of a GIF is either opaque or not there at all
+        const asGif = await Client.guest().get(`/i/${id}.gif?${query}`);
+        const [first, second] = await firstPixels(asGif.body);
+        expect(first, query).toEqual(about([55, 155, 205, 255]));
+        expect(second[3], query).toBe(0);
+      }
+    });
   });
 
   it('rejects out of range parameters', async () => {

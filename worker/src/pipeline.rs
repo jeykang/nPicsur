@@ -251,16 +251,12 @@ impl Input {
         image = rotate(image, angle)?;
 
         while options.noalpha && image.bands() > 1 && image.has_alpha() {
-            image = image
-                .operation(c"extract_band")?
-                .set(c"band", 0)
-                .set(c"n", image.bands() - 1)
-                .image()?;
+            image = extract_bands(&image, 0, image.bands() - 1)?;
         }
 
         image = to_srgb(image, has_p3_colours)?;
         if options.negative {
-            image = image.operation(c"invert")?.image()?;
+            image = invert(image)?;
         }
 
         Ok(Rendered {
@@ -449,6 +445,25 @@ fn flip(image: &Image, direction: i32) -> Result<Image> {
         .operation(c"flip")?
         .set(c"direction", direction)
         .image()
+}
+
+fn extract_bands(image: &Image, first: i32, count: i32) -> Result<Image> {
+    image
+        .operation(c"extract_band")?
+        .set(c"band", first)
+        .set(c"n", count)
+        .image()
+}
+
+/// Inverts the colours of an image in sRGB, but not its alpha channel
+fn invert(image: Image) -> Result<Image> {
+    if !image.has_alpha() {
+        return image.operation(c"invert")?.image();
+    }
+    // The colours are in the first three bands
+    let colours = extract_bands(&image, 0, 3)?;
+    let alpha = extract_bands(&image, 3, image.bands() - 3)?;
+    colours.operation(c"invert")?.image()?.join_bands(&alpha)
 }
 
 /// An edited image, in sRGB with 8 bits per channel

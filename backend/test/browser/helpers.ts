@@ -131,11 +131,11 @@ export async function expectCurrentPage(page: Page, number: number) {
 }
 
 export async function openAccountMenu(page: Page) {
-  await page.getByRole('button', { description: 'Your account' }).click();
+  await page.getByRole('button', { name: 'Your account' }).click();
 }
 
 // Clicks one of the buttons that open up on the page of an image
 export async function clickImageAction(page: Page, action: string) {
-  await page.locator('.speed-dial-main-button').hover();
-  await page.getByRole('button', { description: action }).click();
+  await page.getByRole('button', { name: 'Show image actions' }).hover();
+  await page.getByRole('button', { name: action }).click();
 }

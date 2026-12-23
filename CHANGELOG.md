@@ -27,6 +27,7 @@
 - Leaving the page during an upload no longer brings you back to it.
 - The browser's Back button shows the previous page of the gallery and of albums.
 - Page buttons match the number of results after a search.
+- Screen readers say what icon buttons do, for example in the header, on the image page, and in the tables of users and roles. They used to announce many of them only as "button".
 - Removing the last image on a page of an album shows the page before it instead of an empty album.
 - **My images** is only shown to users who have permission to manage images.
 - The API keys page no longer lists the keys of all users when it loads slowly for an admin.
@@ -35,7 +36,7 @@
 - Converted images that are in use are kept when `PICSUR_REMOVE_DERIVATIVES_AFTER` is less than a day.
 - `greyscale=true` works when converting to QOI, BMP, TGA, ICO, or APNG. It used to cause an internal server error.
 - Animations keep their transparency when `greyscale=true` is combined with rotating or flipping them.
-- `negative=true` no longer makes the ICO and APNG versions of images without an alpha channel, such as JPEGs, fully transparent.
+- `negative=true` inverts only the colours of an image, and no longer its transparency. Previously, opaque images with an alpha channel (such as many screenshots) became fully transparent, or black when converted to JPEG or TIFF; ICO and APNG versions of images without an alpha channel (such as JPEGs) also became fully transparent.
 - Doubling the size of an APNG with a single frame no longer cuts off half of its WebP and GIF versions.
 - An empty `PICSUR_PORT` means the default port instead of a random one. Limits that are not a number, such as `PICSUR_MAX_FILE_SIZE=50MB`, are reported in the log.
 - Invalid characters in requests, and creating the same user or role twice at once, no longer cause internal server errors.

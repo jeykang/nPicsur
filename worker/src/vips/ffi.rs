@@ -118,6 +118,13 @@ unsafe extern "C" {
     pub fn vips_object_build(object: *mut GObject) -> c_int;
     pub fn vips_object_unref_outputs(object: *mut GObject);
     pub fn vips_foreign_find_load_buffer(data: *const c_void, size: usize) -> *const c_char;
+    /// After `out` come the names and values of optional arguments, and a null
+    pub fn vips_bandjoin2(
+        in1: *mut VipsImage,
+        in2: *mut VipsImage,
+        out: *mut *mut VipsImage,
+        ...
+    ) -> c_int;
 
     pub fn vips_image_get_type() -> GType;
     pub fn vips_image_new_from_memory(

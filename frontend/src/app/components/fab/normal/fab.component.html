@@ -5,10 +5,8 @@
     [matTooltip]="tooltip"
     matTooltipPosition="left"
     class="fab-position fullanimate mat-elevation-z6"
-    aria-label=""
+    [attr.aria-label]="ariaLabel"
   >
-    <mat-icon fontSet="material-icons-outlined" [aria-label]="ariaLabel">
-      {{ icon }}
-    </mat-icon>
+    <mat-icon fontSet="material-icons-outlined">{{ icon }}</mat-icon>
   </button>
 </div>

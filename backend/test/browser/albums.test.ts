@@ -42,7 +42,7 @@ test('creates, renames and deletes an album', async ({ page, user }) => {
   await page.getByRole('menuitem', { name: 'My albums' }).click();
   await expect(page.getByText('No albums yet.')).toBeVisible();
 
-  await page.getByRole('button', { description: 'Create an album' }).click();
+  await page.getByRole('button', { name: 'Create an album' }).click();
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Trips');
   await dialog.getByRole('button', { name: 'CREATE' }).click();
   await expect(page.getByRole('heading', { name: 'Trips' })).toBeVisible();

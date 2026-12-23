@@ -123,14 +123,15 @@ test('changes an image', async ({ page, user }) => {
 
 test('deletes an image', async ({ page, user }) => {
   const { id } = await user.client.uploadOk(await makePng(), 'holiday.png');
+  const dialog = page.getByRole('dialog');
 
   await logIn(page, user.client);
   await page.goto(`view/${id}`);
   await clickImageAction(page, 'Delete image');
-  await page.getByRole('button', { name: 'CANCEL' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await dialog.getByRole('button', { name: 'CANCEL' }).click();
+  await expect(dialog).toBeHidden();
   await clickImageAction(page, 'Delete image');
-  await page.getByRole('button', { name: 'DELETE' }).click();
+  await dialog.getByRole('button', { name: 'DELETE' }).click();
   await expectMessage(page, 'Image deleted');
 
   await page.goto(`view/${id}`);
@@ -162,14 +163,13 @@ test('only lets others look at an image', async ({ page, user }) => {
   const { id } = await user.client.uploadOk(await makePng(), 'holiday.png');
 
   await page.goto(`view/${id}`);
-  await page.locator('.speed-dial-main-button').hover();
-  await expect(
-    page.getByRole('button', { description: 'Share image' }),
-  ).toBeVisible();
+  await page.getByRole('button', { name: 'Show image actions' }).hover();
+  // Now that they are open, the same button downloads the image
+  for (const action of ['Download the image', 'Share image']) {
+    await expect(page.getByRole('button', { name: action })).toBeVisible();
+  }
   for (const action of ['Add to an album', 'Edit image', 'Delete image']) {
-    await expect(
-      page.getByRole('button', { description: action }),
-    ).toBeHidden();
+    await expect(page.getByRole('button', { name: action })).toBeHidden();
   }
 });
 

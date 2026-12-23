@@ -34,12 +34,11 @@ test('creates, renames and deletes an API key', async ({
 }) => {
   const dialog = page.getByRole('dialog');
   const name = page.getByRole('textbox', { name: 'Name' });
+  const deleteButton = page.getByRole('button', { name: 'Delete phone' });
 
   await logIn(page, user.client);
   await page.goto('settings/apikeys');
-  await page
-    .getByRole('button', { description: 'Create a new API key' })
-    .click();
+  await page.getByRole('button', { name: 'Add an API key' }).click();
   const key = await dialog
     .getByRole('textbox', { name: 'API key' })
     .inputValue();
@@ -52,10 +51,11 @@ test('creates, renames and deletes an API key', async ({
   await name.fill('phone');
   await name.press('Enter');
   await expectMessage(page, 'API key name updated');
+  await expect(deleteButton).toBeVisible();
   await page.reload();
   await expect(name).toHaveValue('phone');
 
-  await page.getByRole('row').getByLabel('Delete').click();
+  await deleteButton.click();
   await dialog.getByRole('button', { name: 'DELETE' }).click();
   await expectMessage(page, 'API key deleted');
   await expect(name).toBeHidden();
@@ -110,23 +110,23 @@ test('creates, changes and deletes a user', async ({ page, admin, server }) => {
 
   await logIn(page, admin);
   await page.goto('settings/users');
-  await page.getByRole('button', { description: 'Create a new user' }).click();
+  await page.getByRole('button', { name: 'Add a user' }).click();
   await page.getByRole('textbox', { name: 'Username' }).fill(username);
   await page.getByRole('textbox', { name: 'Password' }).fill('correct-horse');
   await choose(page.getByRole('combobox', { name: 'Roles' }), 'admin');
-  await page.getByRole('button', { name: 'ADD' }).click();
+  await page.getByRole('button', { name: 'ADD', exact: true }).click();
   await expectMessage(page, 'User created');
   await expect(row).toContainText('admin');
   await new ApiClient(server.baseUrl).login(username, 'correct-horse');
 
-  await row.getByLabel('Edit').click();
-  await page.getByRole('row', { name: 'admin' }).getByRole('button').click();
+  await page.getByRole('button', { name: `Edit ${username}` }).click();
+  await page.getByRole('button', { name: 'Remove admin' }).click();
   await page.getByRole('button', { name: 'UPDATE' }).click();
   await expectMessage(page, 'User updated');
   await expect(row).toBeVisible();
   await expect(row).not.toContainText('admin');
 
-  await row.getByLabel('Delete').click();
+  await page.getByRole('button', { name: `Delete ${username}` }).click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'DELETE' })
@@ -143,24 +143,24 @@ test('creates, changes and deletes a role', async ({ page, admin }) => {
 
   await logIn(page, admin);
   await page.goto('settings/roles');
-  await page.getByRole('button', { description: 'Create a new role' }).click();
+  await page.getByRole('button', { name: 'Add a role' }).click();
   await page.getByRole('textbox', { name: 'Role name' }).fill(name);
   for (const permission of ['View images', 'Upload images']) {
     await choose(picker, permission);
   }
-  await page.getByRole('button', { name: 'ADD' }).click();
+  await page.getByRole('button', { name: 'ADD', exact: true }).click();
   await expectMessage(page, 'Role created');
   await expect(row).toContainText('Upload images');
 
-  await row.getByLabel('Edit').click();
+  await page.getByRole('button', { name: `Edit ${name}` }).click();
   await expect(chips).toHaveText([/View images/, /Upload images/]);
-  await chips.last().getByRole('button').click();
+  await page.getByRole('button', { name: 'Remove Upload images' }).click();
   await page.getByRole('button', { name: 'UPDATE' }).click();
   await expectMessage(page, 'Role updated');
   await expect(row).toContainText('View images');
   await expect(row).not.toContainText('Upload images');
 
-  await row.getByLabel('Delete').click();
+  await page.getByRole('button', { name: `Delete ${name}` }).click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'DELETE' })
@@ -233,7 +233,7 @@ test('has a menu on a phone', async ({ page, user }) => {
   await logIn(page, user.client);
   await page.goto('settings/general');
   await expect(page.getByRole('link', { name: 'Account' })).toBeHidden();
-  await page.locator('mat-toolbar button', { hasText: 'menu' }).click();
+  await page.getByRole('button', { name: 'Toggle the menu' }).click();
   await page.getByRole('link', { name: 'Account' }).click();
   await expect(
     page.getByRole('heading', { name: 'Change password' }),

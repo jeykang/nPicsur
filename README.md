@@ -264,14 +264,11 @@ OpenID Connect lets users log in through Authelia, Authentik, Keycloak, Pocket I
 
 ### At the provider
 
-Create a confidential client (web application) using the authorization code flow:
+Register a web application that uses the authorization code flow with PKCE (`S256`). Copy the redirect URI from Settings → Server, including any base path. For an installation at the root, it looks like `https://picsur.example.com/user/oidc`. Register it exactly, without wildcards.
 
-- **Redirect URI:** `https://picsur.example.com/user/oidc`. Use the exact URI shown in Settings → Server, without wildcards. It uses your configured public address, if set.
-- **Scopes**: `openid profile email`.
-- **PKCE:** `S256` (always enabled).
-- **Client authentication:** `client_secret_basic`, falling back to `client_secret_post` if the provider does not support it.
+Picsur requests `openid profile email` by default. For a confidential client, Picsur uses `client_secret_basic` unless the provider advertises `client_secret_post` without `client_secret_basic`. For a public client that supports PKCE, leave the client secret unset.
 
-For Authelia, a client in its configuration looks like this:
+Here is an example confidential client for Authelia.
 
 ```yaml
 identity_providers:
@@ -304,13 +301,13 @@ Generate the secret for Picsur and its digest for Authelia with `authelia crypto
 
 ### In Picsur
 
-Under Settings → Server → Login, enter the issuer URL (for example, `https://auth.example.com`), client ID, client secret, and provider name. Test the connection, save, and restart. The login page will show a button for the provider.
+Under Settings → Server → Login, enter the issuer URL (for example, `https://auth.example.com`), client ID, and client secret if required. The optional provider name appears on the login button. **Test provider** checks whether Picsur can retrieve the provider’s discovery document. Save and restart, then complete a login to verify the credentials and redirect URI.
 
-Existing users link their provider account under Settings → Account. Each provider account can link to one Picsur account, and vice versa. Links use the provider’s account ID, never a matching username or email address.
+If you already have a Picsur account, log in with your password and link the provider under Settings → Account. Each Picsur account can link to one account per provider. Picsur identifies the link by issuer and subject. A matching email address or username won’t link accounts automatically.
 
-Enable **Create accounts for new users** to let provider users register automatically with the default roles. Otherwise, users must link an existing Picsur account first.
+**Create accounts for new users** lets anyone the provider authorizes create a Picsur account with the default roles. This works independently of the guest role’s **Register** permission. With automatic registration off, users need to link an existing account first.
 
-Only enable automatic registration if the provider restricts access to the intended users. Authelia requires a client authorization policy: its usual access control rules [do not apply to OpenID Connect](https://www.authelia.com/integration/openid-connect/frequently-asked-questions/#why-doesnt-the-access-control-configuration-work-with-openid-connect-10). This policy restricts access to the `picsur` group:
+Before enabling automatic registration, restrict access at the provider. Authelia’s usual access control rules [do not apply to OpenID Connect](https://www.authelia.com/integration/openid-connect/frequently-asked-questions/#why-doesnt-the-access-control-configuration-work-with-openid-connect-10). This client authorization policy limits access to the `picsur` group.
 
 ```yaml
 identity_providers:
@@ -327,32 +324,35 @@ identity_providers:
         # And the rest as above
 ```
 
-New accounts use the `preferred_username` claim, or your configured claim. Picsur removes characters other than letters and digits, and adds a number if the name is taken. These accounts have no password initially; users can set one under Settings → Account.
+Picsur uses the configured username claim first, then tries `preferred_username`, the part of the email address before `@`, `nickname`, and `name`. It builds a username of 4 to 32 ASCII letters and digits, adding a number if the name is taken, even if only the capitalization differs. New provider accounts start without a Picsur password. Users can set one under Settings → Account.
 
-After linking your own account, you can disable **Password login**. This also disables password registration. If the provider becomes unavailable, reset the setting and restart Picsur to restore password login. If you disabled it through `PICSUR_PASSWORD_LOGIN`, remove that variable too:
+### Password login and recovery
+
+Link your own account and verify that you can log in through the provider before disabling **Password login**. Make sure other users have linked their accounts too. Disabling password login also disables password registration. While it’s off, the settings page prevents changes to the issuer or client ID, and users cannot unlink their accounts.
+
+**Redirect to provider automatically** skips the login page. To see it again, append `/user/login?local` to your Picsur address, for example `https://example.com/picsur/user/login?local`. This bypasses the redirect only. Password login must still be enabled to use a password.
+
+If the provider becomes unavailable, clear the saved setting.
 
 ```sh
 docker exec picsur node backend/dist/cli.js settings reset password_login
-docker restart picsur
 ```
 
-Enable **Redirect to provider automatically** to skip the Picsur login page. You can still open it at `/user/login?local`.
+If you set `PICSUR_PASSWORD_LOGIN` to `false` in Compose, remove that entry and run `docker compose up -d`. Otherwise, run `docker restart picsur`. Open the login page with `?local` and use an account that has a password.
 
-The same can be set with environment variables:
+### OpenID Connect environment variables
 
-| Variable                     | Description                                                                 |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| `PICSUR_OIDC_ISSUER`         | The issuer of the provider, or the address of its discovery document        |
-| `PICSUR_OIDC_CLIENT_ID`      |                                                                             |
-| `PICSUR_OIDC_CLIENT_SECRET`  |                                                                             |
-| `PICSUR_OIDC_NAME`           | Provider name on the login button. Defaults to `single sign-on`             |
-| `PICSUR_OIDC_SCOPE`          | Defaults to `openid profile email`                                          |
-| `PICSUR_OIDC_USERNAME_CLAIM` | The claim new accounts are named after, defaults to `preferred_username`    |
-| `PICSUR_OIDC_AUTO_REGISTER`  | `true` to create accounts for new users                                     |
-| `PICSUR_OIDC_AUTO_LAUNCH`    | `true` to redirect to the provider automatically                            |
-| `PICSUR_PASSWORD_LOGIN`      | `false` to turn off password login, which only works with a provider set up |
-
-Account links are specific to a provider. While password login is disabled, Picsur prevents changing the provider or unlinking accounts to avoid locking users out.
+| Variable                     | Description                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `PICSUR_OIDC_ISSUER`         | Provider issuer URL or discovery document URL                                                              |
+| `PICSUR_OIDC_CLIENT_ID`      | Client ID assigned by the provider                                                                         |
+| `PICSUR_OIDC_CLIENT_SECRET`  | Client secret for a confidential client                                                                    |
+| `PICSUR_OIDC_NAME`           | Provider name on the login button. Defaults to `single sign-on`                                            |
+| `PICSUR_OIDC_SCOPE`          | Space-separated scopes. Must include `openid`. Defaults to `openid profile email`                          |
+| `PICSUR_OIDC_USERNAME_CLAIM` | First claim to try for new usernames. Defaults to `preferred_username`                                     |
+| `PICSUR_OIDC_AUTO_REGISTER`  | Set to `true` to create accounts automatically. Defaults to `false`                                        |
+| `PICSUR_OIDC_AUTO_LAUNCH`    | Set to `true` to redirect automatically. Defaults to `false`                                               |
+| `PICSUR_PASSWORD_LOGIN`      | Set to `false` to disable password login. Picsur keeps it enabled unless both issuer and client ID are set |
 
 ## Upgrading from Picsur 0.5
 
@@ -492,20 +492,51 @@ After a failure, run `pnpm --filter picsur-backend exec playwright show-report t
 
 ## API
 
-Open `/api/openapi.json` in Swagger UI or Postman for the API reference. It is generated from the running server’s request and response schemas and lists the permissions each route requires. Anonymous requests use the guest role’s permissions.
+Import your server’s `/api/openapi.json` into Swagger UI or Postman. The reference shows request and response schemas, required permissions, and which routes reject API keys. Include your [base path](#serving-picsur-under-a-path) in every request.
 
-Authenticate with either:
+### Authentication
 
-- `Authorization: Bearer <token>`, using a token from `/api/user/login`.
-- `Authorization: Api-Key <key>`, using a key from Settings → API keys.
+Anonymous requests use the guest role. For authenticated requests, send one of these headers.
 
-API keys have the permissions of their owner, except for what could turn a leaked key into lasting access. Use a login token to create API keys, create or change users, change roles or server settings, set your password, or link a login. The reference says which routes do not accept API keys.
+- `Authorization: Bearer <token>` with `data.jwt_token` from `POST /api/user/login`.
+- `Authorization: Api-Key <key>` with a key from Settings → API keys.
 
-Upload responses include the viewer URL in `data.links.view` and a direct image URL in `data.links.image`. Both use `data.short_id`, the 22-character, case-sensitive Base64URL encoding of the image UUID’s 16 bytes, without padding. The same image opens with either ID in `/view/<id>`, `/i/<id>.<format>`, and `/i/meta/<id>`. Omitting the extension requests the original file, if saved.
+A key uses its owner’s permissions on routes that accept it. It cannot be exchanged for a login token. For example, `GET /api/user/me` returns an empty `data.token` when authenticated with a key.
 
-Use the UUID in `data.id` for API operations and deletion links. Existing links and ShareX configurations keep working. Export a new ShareX configuration for shorter links, or use `{json:data.short_id}` in the image and thumbnail URLs of a custom configuration.
+**Use a login token for these POST requests.** The server rejects API keys on these routes even for administrators.
 
-Schema definitions are in `shared`. The original project’s [Postman reference](https://www.postman.com/caramel-team/workspace/picsur/collection/1841871-78e559b6-4f39-4092-87c3-92fa29547d03) covers the older API.
+| Action                                      | Route                                  |
+| ------------------------------------------- | -------------------------------------- |
+| Create an API key                           | `/api/apikeys/create`                  |
+| Create or update a user as an administrator | `/api/user/create`, `/api/user/update` |
+| Set or change your password                 | `/api/user/me/password`                |
+| Link an OpenID Connect account              | `/api/user/me/oidc`                    |
+| Update a role’s permissions                 | `/api/roles/update`                    |
+| Save server settings                        | `/api/server/settings`                 |
+
+Keep keys private. Other routes still allow changes, including deleting users if the owner has permission. For uploads, use a key from an account with only the permissions you need.
+
+### Uploading and sharing images
+
+Set `PICSUR_URL` to your installation’s address without a trailing slash and `API_KEY` to your key. This request uploads `photo.jpg` with a one-hour expiry. Send one file per request, even when uploading several images.
+
+```sh
+curl -H "Authorization: Api-Key $API_KEY" \
+  -F "image=@photo.jpg" \
+  "$PICSUR_URL/api/image/upload?expires_after=3600"
+```
+
+The response includes `data.links.view` for the image page and `data.links.image` for the image itself. Both use `data.short_id`, the 22-character, case-sensitive Base64URL encoding of the image UUID’s 16 bytes, without padding. Both the short ID and UUID work in `/view/<id>`, `/i/<id>.<format>`, and `/i/meta/<id>`. Omit the extension only to request a saved original.
+
+Use the UUID in `data.id` to update or delete images and manage album membership. With the **Use deletion links** permission, uploads also return `data.links.delete`. This URL contains the UUID and a secret deletion key. Anyone with the link and the required permission can confirm deletion. Keep the link private.
+
+### ShareX
+
+Open Picsur at the address you want ShareX to use. Under Settings → ShareX, choose the format of the shared image and the expiry, then export and import the `.sxcu` file into ShareX. Each export includes a new API key. Revoke it under Settings → API keys.
+
+Existing configurations still work. Export a new one for short links, or use `{json:data.short_id}` for the image and thumbnail URLs in a custom configuration. Keep `{json:data.id}` in the deletion URL.
+
+The [shared schemas](shared/src/dto/api) define the current API. The original project’s [Postman collection](https://www.postman.com/caramel-team/workspace/picsur/collection/1841871-78e559b6-4f39-4092-87c3-92fa29547d03) covers an older version.
 
 ## Credits
 

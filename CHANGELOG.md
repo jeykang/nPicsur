@@ -14,7 +14,7 @@
 - The API refuses unknown roles when creating or changing users, and changes to a username. It used to ignore the new username and report success.
 - Image names can be up to 255 characters long. Uploads with longer file names are shortened.
 - CLI commands refuse options and arguments they do not know.
-- Image conversion workers are written in Rust instead of JavaScript, and no longer use sharp. They produce the same images, apart from the fixes for `greyscale`, `negative`, and APNG below. `SHARP_*` variables have no effect; `VIPS_*` variables still work.
+- Image conversion workers are written in Rust instead of JavaScript, and no longer use sharp. They produce the same images, apart from the fixes for `greyscale`, `negative`, and APNG below. Versions converted before the update stay as they are while they are in use. `SHARP_*` variables have no effect; `VIPS_*` variables still work.
 - Building Picsur without Docker also requires Rust. To run it, keep the development dependencies installed, or install libvips 8.18 or newer before building it. See [Development](README.md#development).
 
 ### Fixed

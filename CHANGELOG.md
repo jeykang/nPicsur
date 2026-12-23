@@ -14,6 +14,8 @@
 - The API refuses unknown roles when creating or changing users, and changes to a username. It used to ignore the new username and report success.
 - Image names can be up to 255 characters long. Uploads with longer file names are shortened.
 - CLI commands refuse options and arguments they do not know.
+- Image conversion workers are written in Rust instead of JavaScript, and no longer use sharp. They produce the same images, apart from the fixes for `greyscale`, `negative`, and APNG below. Versions converted before the update stay as they are while they are in use. `SHARP_*` variables have no effect; `VIPS_*` variables still work.
+- Building Picsur without Docker also requires Rust. To run it, keep the development dependencies installed, or install libvips 8.18 or newer before building it. See [Development](README.md#development).
 
 ### Fixed
 
@@ -32,6 +34,10 @@
 - Images load when Picsur is opened by its IPv6 address.
 - The site asks for the server info again when the first request for it fails.
 - Converted images that are in use are kept when `PICSUR_REMOVE_DERIVATIVES_AFTER` is less than a day.
+- `greyscale=true` works when converting to QOI, BMP, TGA, ICO, or APNG. It used to cause an internal server error.
+- Animations keep their transparency when `greyscale=true` is combined with rotating or flipping them.
+- `negative=true` no longer makes the ICO and APNG versions of images without an alpha channel, such as JPEGs, fully transparent.
+- Doubling the size of an APNG with a single frame no longer cuts off half of its WebP and GIF versions.
 - An empty `PICSUR_PORT` means the default port instead of a random one. Limits that are not a number, such as `PICSUR_MAX_FILE_SIZE=50MB`, are reported in the log.
 - Invalid characters in requests, and creating the same user or role twice at once, no longer cause internal server errors.
 - Gallery and album pages no longer repeat or skip images that were added at the same moment.
@@ -41,6 +47,11 @@
 
 - Images are sent to any number of viewers at once when they need no conversion. Viewers used to wait for each other.
 - The image page asks for one of a few sizes instead of the exact width of the window, so more visitors share a converted version. When an image has 50 converted versions, a new one replaces the one that was unused the longest. New ones used to be converted again for every request.
+- Image conversion workers start and convert faster. They stop after 30 seconds without conversions. When a new one has to start first, a 100 px thumbnail of a Full HD PNG takes about 60 ms instead of 220 ms. Thumbnails of a 12 MP photo uploaded as HEIC or AVIF, which Picsur stores as QOI, take about 30% less time, and thumbnails of JPEG and PNG images about 5% less. These times, and the memory use below, were measured on 4 CPU cores, but not with the Docker image's own build of libvips, so they can differ there.
+
+### Lighter
+
+- Image conversion workers use less memory. With 8 requests at a time for different sizes of a 12 MP JPEG, Picsur and its workers together peak at about 360 MB instead of 440 MB. For a 12 MP photo stored as QOI, the peak is about 830 MB instead of 1,060 MB.
 
 ### Security
 

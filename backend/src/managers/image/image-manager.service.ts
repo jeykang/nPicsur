@@ -41,9 +41,9 @@ import { ConversionLimiterService } from './conversion-limiter.service.js';
 import { MasterDimensions } from './dimensions.js';
 import { ImageConverterService } from './image-converter.service.js';
 import { ImageProcessorService } from './image-processor.service.js';
-import { IsICO } from '../../workers/codecs/ico.js';
-import { IsQOI } from '../../workers/codecs/qoi.js';
-import { IsTGA } from '../../workers/codecs/tga.js';
+import { IsICO } from './ico.js';
+import { IsQOI } from './qoi.js';
+import { IsTGA } from './tga.js';
 import { IsAnimatedWebP } from './webp.js';
 
 // Images can be resized to at most this many pixels, or their own size when

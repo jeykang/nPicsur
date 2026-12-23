@@ -129,7 +129,7 @@ Configure the remaining options under Settings → Server or through environment
 
 Use durations such as `15s`, `30m`, `12h`, or `7d`. Boolean values accept `true`, `false`, `yes`, `no`, `1`, or `0`. You can also use a `.env` file in the working directory; process environment variables take precedence.
 
-Image conversion workers handle untrusted files, so they receive only libvips and sharp variables (`VIPS_*` and `SHARP_*`), such as `VIPS_CONCURRENCY`.
+Image conversion workers handle untrusted files, so they receive only libvips variables (`VIPS_*`), such as `VIPS_CONCURRENCY`.
 
 Saved settings override environment variables. Settings → Server lists overridden variables and lets you restore their values. It also shows options that can only be set through the environment.
 
@@ -443,7 +443,7 @@ Clipboard access requires HTTPS or localhost. Configure HTTPS for your instance.
 
 ## Development
 
-Install Node.js 24 (see `.nvmrc`) and Docker, then enable pnpm through Corepack and prepare the project:
+Install Node.js 24 (see `.nvmrc`), [Rust](https://rustup.rs) 1.88 or newer, and Docker, then enable pnpm through Corepack and prepare the project:
 
 ```sh
 corepack enable
@@ -451,7 +451,10 @@ pnpm install
 pnpm devdb:start
 
 pnpm --filter picsur-shared build
+pnpm build:worker
 ```
+
+The image worker in `worker` runs on Linux and macOS; use WSL on Windows. Build it again after changing it. It uses libvips 8.18 or newer if `pkg-config` finds it. Otherwise it uses the version that comes with sharp, a development dependency, which does not support HEIC, JPEG XL, or JPEG 2000.
 
 Run the frontend and backend watchers in separate terminals:
 
@@ -471,6 +474,7 @@ Tests, with the development database running:
 pnpm --filter picsur-backend build
 pnpm --filter picsur-backend test:unit
 pnpm --filter picsur-backend test:e2e
+cargo test --manifest-path worker/Cargo.toml
 ```
 
 End-to-end tests start the built backend against a temporary database, and can also run against object storage or a Docker image built with `docker build -t picsur .`; see [`server.ts`](backend/test/e2e/helpers/server.ts) for options.

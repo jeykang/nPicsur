@@ -11,6 +11,8 @@ export default defineConfig(
     'frontend/.angular/',
     // Reports of the browser tests
     'backend/test/browser/.output/',
+    // What cargo builds, its documentation comes with scripts
+    'worker/target/',
     // Kept out of the build on purpose
     '**/*.exclude.*',
   ]),

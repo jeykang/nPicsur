@@ -2,9 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { FastifyRequest } from 'fastify';
 import { Strategy } from 'passport-strategy';
-import { EUser } from 'picsur-shared/dist/entities/user.entity';
-import { toSessionUser } from '../../../models/transformers/user.transformer.js';
-import { GuestService } from '../guest.service.js';
+import {
+  Fail,
+  FT,
+  HasFailed,
+  ThrowIfFailed,
+} from 'picsur-shared/dist/types/failable';
+import {
+  Requester,
+  UserDbService,
+} from '../../../collections/user-db/user-db.service.js';
 
 class GuestPassportStrategy extends Strategy {
   // Will be overridden by the nest implementation
@@ -13,9 +20,10 @@ class GuestPassportStrategy extends Strategy {
     return undefined;
   }
 
-  override async authenticate(req: any) {
-    const user = await this.validate(req);
-    this.success(user);
+  override authenticate(req: any) {
+    this.validate(req)
+      .then((requester) => this.success(requester))
+      .catch((e) => this.error(e));
   }
 }
 
@@ -24,12 +32,17 @@ export class GuestStrategy extends PassportStrategy(
   GuestPassportStrategy,
   'guest',
 ) {
-  constructor(private readonly guestService: GuestService) {
+  constructor(private readonly usersService: UserDbService) {
     super();
   }
 
-  // Return the guest user created by the guestservice
-  override async validate(): Promise<EUser> {
-    return toSessionUser(await this.guestService.getGuestUser());
+  // Requests without a valid login or API key are made by the guest user
+  override async validate(): Promise<Requester> {
+    const guest = await this.usersService.findGuestRequester();
+    if (HasFailed(guest) && guest.getType() === FT.NotFound) {
+      // It is created when the server starts, and cannot be deleted
+      throw Fail(FT.Internal, undefined, 'There is no guest user');
+    }
+    return ThrowIfFailed(guest);
   }
 }

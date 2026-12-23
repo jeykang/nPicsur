@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { IsNotModified } from '../../src/util/not-modified.js';
+import { HasCopy, IsNotModified } from '../../src/util/not-modified.js';
 
 const Etag = 'W/"abc-123"';
 const LastModified = new Date('2026-10-01T12:00:00.750Z');
 
 describe('telling whether a client has the current image', () => {
+  it('knows which clients have one at all', () => {
+    expect(HasCopy({ 'if-none-match': 'W/"abc-1234"' })).toBe(true);
+    expect(HasCopy({ 'if-modified-since': LastModified.toUTCString() })).toBe(
+      true,
+    );
+    expect(HasCopy({ accept: 'image/*', 'cache-control': 'no-cache' })).toBe(
+      false,
+    );
+  });
+
   it('compares entity tags weakly', () => {
     for (const ifNoneMatch of [
       'W/"abc-123"',

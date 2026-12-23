@@ -41,6 +41,7 @@
 
 - Images are sent to any number of viewers at once when they need no conversion. Viewers used to wait for each other.
 - The image page asks for one of a few sizes instead of the exact width of the window, so more visitors share a converted version. When an image has 50 converted versions, a new one replaces the one that was unused the longest. New ones used to be converted again for every request.
+- Showing an image that is already converted takes two database queries, or three with an API key, instead of five to eight. Picsur needs about half the processor time for it, and Postgres about a third less. Changes to users, roles, and permissions still take effect on the next request.
 
 ### Security
 

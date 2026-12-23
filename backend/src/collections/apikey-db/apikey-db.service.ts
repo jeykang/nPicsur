@@ -11,7 +11,7 @@ import { FindResult } from 'picsur-shared/dist/types/find-result';
 import { generateRandomString } from 'picsur-shared/dist/util/random';
 import { Repository } from 'typeorm';
 import { EApiKeyBackend } from '../../database/entities/apikey.entity.js';
-import { EUserBackend } from '../../database/entities/users/user.entity.js';
+import { Requester, UserDbService } from '../user-db/user-db.service.js';
 
 // Api keys are long and random, so a fast hash is enough to keep them from
 // being guessed back
@@ -26,6 +26,7 @@ export class ApiKeyDbService {
   constructor(
     @InjectRepository(EApiKeyBackend)
     private readonly apikeyRepo: Repository<EApiKeyBackend>,
+    private readonly usersService: UserDbService,
   ) {}
 
   // Returns the key itself only this once, only its hash is stored
@@ -144,28 +145,23 @@ export class ApiKeyDbService {
     }
   }
 
-  async resolve(key: string): AsyncFailable<EApiKeyBackend<EUserBackend>> {
-    try {
-      const apikey = await this.apikeyRepo.findOne({
-        where: { key_hash: HashApiKey(key) },
-        relations: { user: true },
-      });
-      if (!apikey) return Fail(FT.NotFound, 'API key not found');
+  // Returns who the key belongs to
+  async resolve(key: string): AsyncFailable<Requester> {
+    const key_hash = HashApiKey(key);
+    const requester = await this.usersService.findRequesterByApiKey(key_hash);
+    if (HasFailed(requester)) return requester;
 
-      // Requests do not wait for this
-      this.updateLastUsed(apikey.id).catch((e) =>
-        this.logger.error(`Saving when an API key was last used: ${e}`),
-      );
+    // Requests do not wait for this
+    this.updateLastUsed(key_hash).catch((e) =>
+      this.logger.error(`Saving when an API key was last used: ${e}`),
+    );
 
-      return apikey as EApiKeyBackend<EUserBackend>;
-    } catch (e) {
-      return Fail(FT.Database, e);
-    }
+    return requester;
   }
 
   // The key can be deleted in the meantime. An update then does nothing, while
   // saving the whole key would try to add it again.
-  private async updateLastUsed(id: string): Promise<void> {
-    await this.apikeyRepo.update({ id }, { last_used: new Date() });
+  private async updateLastUsed(key_hash: string): Promise<void> {
+    await this.apikeyRepo.update({ key_hash }, { last_used: new Date() });
   }
 }

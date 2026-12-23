@@ -1,11 +1,11 @@
 name: Bug report
-description: Something does not work as it should
+description: Report a problem with nPicsur
 labels: [bug]
 body:
   - type: textarea
     id: what-happened
     attributes:
-      label: What happened
+      label: What happened?
       description: Describe the problem and the expected behavior.
     validations:
       required: true
@@ -23,13 +23,13 @@ body:
     id: version
     attributes:
       label: Version
-      description: Shown in the footer, e.g. V0.7.0. For `edge`, include the date you pulled the image.
+      description: Copy the version from the footer, such as V0.8.0. For `edge`, include the date you pulled the image.
     validations:
       required: true
   - type: dropdown
     id: install
     attributes:
-      label: How Picsur runs
+      label: How do you run Picsur?
       options:
         - Docker image
         - From source
@@ -39,8 +39,8 @@ body:
   - type: dropdown
     id: storage
     attributes:
-      label: Where new images are stored
-      description: Under Settings → Server.
+      label: Where are new images stored?
+      description: Check Settings → Server → Image storage.
       options:
         - Database
         - S3
@@ -55,5 +55,5 @@ body:
     id: log
     attributes:
       label: Server log
-      description: Include relevant output from `docker logs picsur` or your server log. Remove secrets.
+      description: Include relevant output from `docker logs picsur` or your server log. Remove passwords, tokens, API keys, and private URLs before posting.
       render: text

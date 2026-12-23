@@ -181,7 +181,7 @@ test('asks before a deletion link deletes the image', async ({
   const link = `delete/${image.id}/${image.delete_key}`;
 
   await page.goto(link);
-  await page.getByRole('button', { name: 'Keep it' }).click();
+  await page.getByRole('button', { name: 'Keep image' }).click();
   await expect(page.getByRole('heading', { name: 'holiday' })).toBeVisible();
 
   await page.goto(link);

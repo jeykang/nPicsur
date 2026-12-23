@@ -72,8 +72,8 @@ const UploadedFilters: Record<
   day: { name: 'Last 24 hours', after: Day },
   week: { name: 'Last 7 days', after: 7 * Day },
   month: { name: 'Last 30 days', after: 30 * Day },
-  year: { name: 'Last year', after: 365 * Day },
-  older: { name: 'Over a year ago', before: 365 * Day },
+  year: { name: 'Last 365 days', after: 365 * Day },
+  older: { name: 'Over 365 days ago', before: 365 * Day },
 };
 
 // What is looked for, kept in the address so it survives reloading

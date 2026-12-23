@@ -40,7 +40,11 @@ test('creates, renames and deletes an album', async ({ page, user }) => {
   await page.goto('');
   await openAccountMenu(page);
   await page.getByRole('menuitem', { name: 'My albums' }).click();
-  await expect(page.getByText('No albums yet.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'Create an album to group images and share them with one link.',
+    ),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'Create an album' }).click();
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Trips');
@@ -56,7 +60,11 @@ test('creates, renames and deletes an album', async ({ page, user }) => {
   await page.getByRole('button', { name: 'DELETE' }).click();
   await dialog.getByRole('button', { name: 'DELETE' }).click();
   await expectMessage(page, 'Album deleted');
-  await expect(page.getByText('No albums yet.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'Create an album to group images and share them with one link.',
+    ),
+  ).toBeVisible();
 });
 
 test('adds an image to an album, for others to see', async ({ page, user }) => {
@@ -81,7 +89,7 @@ test('adds an image to an album, for others to see', async ({ page, user }) => {
   await card(page, 'Trips').click();
   await expectListed(page, ['beach']);
   await page.getByRole('button', { name: 'COPY LINK' }).click();
-  await expectMessage(page, 'Link copied to clipboard');
+  await expectMessage(page, 'Album link copied');
   const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link).toMatch(new RegExp(`/album/${albumId}$`));
 
@@ -90,7 +98,9 @@ test('adds an image to an album, for others to see', async ({ page, user }) => {
   await page.goto(link);
   await expect(page.getByRole('button', { name: 'LOG IN' })).toBeVisible();
   await expectListed(page, ['beach']);
-  await expect(page.getByRole('button', { name: 'REMOVE' })).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'REMOVE FROM ALBUM' }),
+  ).toBeHidden();
 });
 
 test('keeps showing images when one is removed', async ({ page, user }) => {
@@ -98,7 +108,7 @@ test('keeps showing images when one is removed', async ({ page, user }) => {
   const id = await createAlbum(user.client, 'Trips', images);
   const cards = page.locator('masonry mat-card');
   const removeFirst = () =>
-    page.getByRole('button', { name: 'REMOVE' }).first().click();
+    page.getByRole('button', { name: 'REMOVE FROM ALBUM' }).first().click();
 
   await logIn(page, user.client);
   await page.goto(`album/${id}/2`);
@@ -116,7 +126,7 @@ test('says when the last image is removed', async ({ page, user }) => {
 
   await logIn(page, user.client);
   await page.goto(`album/${id}`);
-  await page.getByRole('button', { name: 'REMOVE' }).click();
+  await page.getByRole('button', { name: 'REMOVE FROM ALBUM' }).click();
   await expectMessage(page, 'Image removed from the album');
   await expect(page.getByText('No images in this album yet.')).toBeVisible();
 });

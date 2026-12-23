@@ -1,11 +1,11 @@
-<h1>Your albums</h1>
+<h1>My albums</h1>
 
 @if (albums === null) {
   <mat-progress-spinner mode="indeterminate"></mat-progress-spinner>
 }
 
 @if (albums !== null && albums.length === 0) {
-  <p>No albums yet.</p>
+  <p>Create an album to group images and share them with one link.</p>
 }
 
 @if (albums !== null && albums.length > 0) {

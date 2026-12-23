@@ -1,20 +1,28 @@
 <div class="dialog-text">
   <h2>Albums</h2>
-  @if (data.imageIds.length > 1) {
-    <p>
-      Select albums to add the {{ data.imageIds.length }} images. Deselect
-      albums to remove them.
-    </p>
-  }
-
   @if (albums === null) {
     <mat-progress-spinner
       mode="indeterminate"
       diameter="32"
     ></mat-progress-spinner>
   } @else if (albums.length === 0) {
-    <p>You have no albums yet.</p>
+    <p>
+      Create an album below to add
+      {{ data.imageIds.length === 1 ? 'this image' : 'the selected images' }}.
+    </p>
   } @else {
+    @if (data.imageIds.length > 1) {
+      <p>
+        Check an album to add all {{ data.imageIds.length }} images. Uncheck it
+        to remove them all. Boxes start unchecked, even if some images are
+        already in an album.
+      </p>
+    } @else {
+      <p>
+        Check an album to add this image or uncheck it to remove it. Changes
+        take effect immediately.
+      </p>
+    }
     <div class="album-list">
       @for (album of albums; track album.id) {
         <mat-checkbox
@@ -31,7 +39,7 @@
 
   <form class="new-album" (ngSubmit)="create()">
     <mat-form-field appearance="outline" class="grow">
-      <mat-label>New album</mat-label>
+      <mat-label>New album name</mat-label>
       <input
         matInput
         name="new-album"

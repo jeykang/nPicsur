@@ -65,8 +65,8 @@ test('opens every page for a user', async ({ page, user }) => {
   await openPages(page, {
     '': 'Upload images',
     ...(await imagePages(user.client)),
-    images: 'Your images',
-    albums: 'Your albums',
+    images: 'My images',
+    albums: 'My albums',
     'settings/general': 'Preferences',
     'settings/account': 'Account',
     'settings/apikeys': 'API keys',

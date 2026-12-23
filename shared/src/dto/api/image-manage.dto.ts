@@ -1,5 +1,8 @@
 import * as z from 'zod';
-import { EImageSchema } from '../../entities/image.entity.js';
+import {
+  EImageSchema,
+  MaxFileNameLength,
+} from '../../entities/image.entity.js';
 import { createZodDto } from '../../util/create-zod-dto.js';
 import { ShortImageIdRegex } from '../../util/image-id.js';
 import { IsApiKey } from '../../validators/api-key.validator.js';
@@ -96,13 +99,16 @@ export class ImageListResponse extends createZodDto(ImageListResponseSchema) {}
 export const ImageUpdateRequestSchema = EImageSchema.pick({
   id: true,
   expires_at: true,
-  file_name: true,
   listed: true,
-}).partial({
-  expires_at: true,
-  file_name: true,
-  listed: true,
-});
+})
+  .extend({
+    file_name: z.string().max(MaxFileNameLength),
+  })
+  .partial({
+    expires_at: true,
+    file_name: true,
+    listed: true,
+  });
 export class ImageUpdateRequest extends createZodDto(
   ImageUpdateRequestSchema,
 ) {}

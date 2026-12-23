@@ -51,6 +51,58 @@ describe('authentication', () => {
       username: 'x',
     });
     expect(res.json.success).toBe(false);
+
+    for (const body of [
+      { username: 'admin', password: 12345678 },
+      { username: 12345678, password: 'some-password' },
+      { username: 'ad\0min', password: 'some-password' },
+    ]) {
+      const refused = await Client.guest().post('/api/user/login', body);
+      expectFailure(refused, 400, 'usrvalidation');
+    }
+  });
+
+  // Only that much of a password is used, the rest could be anything
+  it('only lets passwords of up to 72 bytes be set', async () => {
+    const admin = await Client.admin();
+    const longest = 'é'.repeat(36);
+    const user = await createUser(admin, [], longest);
+
+    expectFailure(
+      await user.client.post('/api/user/me/password', {
+        current_password: longest,
+        new_password: longest + '!',
+      }),
+      400,
+      'usrvalidation',
+    );
+    expectFailure(
+      await admin.post('/api/user/update', {
+        id: user.id,
+        password: longest + '!',
+      }),
+      400,
+      'usrvalidation',
+    );
+    expectFailure(
+      await admin.post('/api/user/create', {
+        username: user.username + 'x',
+        password: longest + '!',
+        roles: [],
+      }),
+      400,
+      'usrvalidation',
+    );
+
+    // Longer ones from before still work, both to log in and to change them
+    const older = longest + ' and what was typed after it';
+    const client = await Client.user(user.username, older);
+    expectSuccess(
+      await client.post('/api/user/me/password', {
+        current_password: older,
+        new_password: 'my-new-password',
+      }),
+    );
   });
 
   it('treats anonymous requests as the guest user', async () => {

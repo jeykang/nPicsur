@@ -14,7 +14,7 @@ export interface RequestOptions {
   body?: unknown;
   form?: FormData;
   // Sent as is, for testing malformed requests
-  raw?: string;
+  raw?: string | Uint8Array<ArrayBuffer>;
   headers?: Record<string, string>;
   // Do not follow redirects, so they can be inspected
   manualRedirect?: boolean;

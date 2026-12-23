@@ -12,7 +12,7 @@ import {
   UserUpdateRequest,
   UserUpdateResponse,
 } from 'picsur-shared/dist/dto/api/user-manage.dto';
-import { ThrowIfFailed } from 'picsur-shared/dist/types/failable';
+import { Fail, FT, ThrowIfFailed } from 'picsur-shared/dist/types/failable';
 import { RoleDbService } from '../../../collections/role-db/role-db.service.js';
 import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { EasyThrottle } from '../../../decorators/easy-throttle.decorator.js';
@@ -114,6 +114,10 @@ export class UserAdminController {
   ): Promise<UserUpdateResponse> {
     let user = ThrowIfFailed(await this.usersService.findOne(body.id));
     await this.assertRolesWithin(own, user.roles, 'change users');
+
+    if (body.username !== undefined && body.username !== user.username) {
+      throw Fail(FT.UsrValidation, 'Usernames cannot be changed');
+    }
 
     if (body.roles) {
       await this.assertRolesWithin(

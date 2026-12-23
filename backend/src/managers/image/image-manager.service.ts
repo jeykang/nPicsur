@@ -14,6 +14,7 @@ import {
 } from 'picsur-shared/dist/dto/mimes.dto';
 import { ServerSetting } from 'picsur-shared/dist/dto/server-settings.dto';
 import { UsrPreference } from 'picsur-shared/dist/dto/usr-preferences.enum';
+import { MaxFileNameLength } from 'picsur-shared/dist/entities/image.entity';
 import {
   AsyncFailable,
   Fail,
@@ -153,11 +154,13 @@ export class ImageManagerService {
     if (HasFailed(processResult)) return processResult;
 
     // Strip extension from filename
-    const name = (() => {
-      const index = filename.lastIndexOf('.');
-      if (index === -1) return filename;
-      return filename.substring(0, index);
-    })();
+    const index = filename.lastIndexOf('.');
+    const name = (index === -1 ? filename : filename.substring(0, index))
+      // Postgres cannot store these
+      .replaceAll('\0', '')
+      .slice(0, MaxFileNameLength)
+      // Cutting it off should not leave half an emoji
+      .replace(/[\uD800-\uDBFF]$/, '');
 
     const files = [
       {

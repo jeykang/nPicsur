@@ -260,17 +260,18 @@ describe.skipIf(loginFromEnv)('logging in with OpenID Connect', () => {
         oidc: { provider: 'Test Provider', linked: true, name: 'bob.smith' },
       });
 
-      // Names that are taken get a number, short ones a word
+      // Names that are taken get a number, also when only their case differs,
+      // and short ones a word
       const other = await loginOk({
         sub: 'bob2',
         preferred_username: 'Bob Smith',
       });
-      expect(await username(other)).toBe('BobSmith');
+      expect(await username(other)).toBe('BobSmith2');
       const third = await loginOk({
         sub: 'bob3',
         preferred_username: 'bob.smith',
       });
-      expect(await username(third)).toBe('bobsmith2');
+      expect(await username(third)).toBe('bobsmith3');
       const al = await loginOk({ sub: 'al', preferred_username: 'al' });
       expect(await username(al)).toBe('aluser');
 

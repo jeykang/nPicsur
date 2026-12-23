@@ -9,12 +9,11 @@ Follow the README’s [development setup](README.md#development). Before opening
 ```sh
 pnpm exec prettier --check .
 pnpm exec eslint .
-pnpm --filter picsur-shared build
-pnpm --filter picsur-backend build
+pnpm build
 pnpm --filter picsur-backend typecheck:test
 pnpm --filter picsur-backend test:unit
-pnpm build:worker
 pnpm --filter picsur-backend test:e2e
+pnpm --filter picsur-backend test:browser
 ```
 
 For changes to the image worker, also run these in `worker`:
@@ -29,7 +28,7 @@ Use `pnpm format` and `pnpm lint` to apply formatting and lint fixes.
 
 - Document user-visible changes under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md). Add the heading if needed. Describe the effect on users.
 - Add database migrations to `backend/src/database/migrations` and register them in its `index.ts`. Name them after the target release, such as `V_0_8_0_a`.
-- Cover API changes with end-to-end tests in `backend/test/e2e`.
+- Add end-to-end tests in `backend/test/e2e` for API changes, and browser tests in `backend/test/browser` for frontend changes.
 
 Contributions use the project’s [AGPL-3.0 license](LICENSE).
 

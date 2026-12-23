@@ -36,6 +36,13 @@ import { ApiService } from './api.service';
 import { InfoService } from './info.service';
 import { UserService } from './user.service';
 
+const EscapeHtml = (text: string) =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+
 @Injectable({
   providedIn: 'root',
 })
@@ -183,7 +190,7 @@ export class ImageService {
     return {
       source: imageURL,
       markdown: `![image](${imageURL})`,
-      html: `<img src="${imageURL}" alt="${name ?? 'image'}">`,
+      html: `<img src="${imageURL}" alt="${EscapeHtml(name ?? 'image')}">`,
       rst: `.. image:: ${imageURL}`,
       bbcode: `[img]${imageURL}[/img]`,
     };

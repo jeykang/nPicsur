@@ -6,24 +6,19 @@ import {
   UserOidcCallbackResponse,
   UserOidcStartResponse,
 } from 'picsur-shared/dist/dto/api/user.dto';
-import {
-  Fail,
-  FT,
-  HasFailed,
-  ThrowIfFailed,
-} from 'picsur-shared/dist/types/failable';
+import { HasFailed, ThrowIfFailed } from 'picsur-shared/dist/types/failable';
 import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { BasePath } from '../../../config/base-path.js';
 import { InfoConfigService } from '../../../config/late/info.config.service.js';
 import { EasyThrottle } from '../../../decorators/easy-throttle.decorator.js';
 import {
+  LoginOnly,
   NoPermissions,
   RequiredPermissions,
 } from '../../../decorators/permissions.decorator.js';
 import { ReqUserID } from '../../../decorators/request-user.decorator.js';
 import { Returns } from '../../../decorators/returns.decorator.js';
 import { AuthManagerService } from '../../../managers/auth/auth-manager.service.js';
-import { ApiKeyPrefix } from '../../../managers/auth/guards/apikey.strategy.js';
 import {
   OidcLoginLifetime,
   OidcService,
@@ -80,17 +75,13 @@ export class UserOidcController {
   @Post('me/oidc')
   @Returns(UserOidcStartResponse)
   @RequiredPermissions(Permission.UserKeepLogin)
+  @LoginOnly('link an account')
   @EasyThrottle(10, 300)
   async link(
     @ReqUserID() userId: string,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<UserOidcStartResponse> {
-    // A linked login gets session tokens, which api keys cannot be
-    // exchanged for
-    if (req.headers.authorization?.startsWith(ApiKeyPrefix)) {
-      throw Fail(FT.Permission, 'Log in to link an account');
-    }
     return this.start(req, reply, userId);
   }
 

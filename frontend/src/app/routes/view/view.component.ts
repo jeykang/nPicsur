@@ -20,10 +20,11 @@ import { EPublicUser } from 'picsur-shared/dist/entities/user.entity';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
 import { ParseImageId } from 'picsur-shared/dist/util/image-id';
 import { ParseFileType } from 'picsur-shared/dist/util/parse-mime';
-import { Subscription, timer } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { ImageService } from '../../services/api/image.service';
 import { Logger } from '../../services/logger/logger.service';
 import { ErrorService } from '../../util/error-manager/error.service';
+import { TimerAt } from '../../util/timer-at';
 import { UtilService } from '../../util/util.service';
 import { PicsurImgComponent } from '../../components/picsur-img/picsur-img.component';
 import { CopyFieldComponent } from '../../components/copy-field/copy-field.component';
@@ -33,6 +34,10 @@ import { MatDivider } from '@angular/material/divider';
 import { ViewSpeeddialComponent } from './view-speeddial/view-speeddial.component';
 import { MomentModule } from 'ngx-moment';
 import { TruncatePipe } from '../../pipes/truncate.pipe';
+
+// The server makes and keeps another version of an image for every width that
+// is asked for, so only ask for a few
+const PreviewWidths = [640, 1280, 1920, 2560, 3840, 7680];
 
 @Component({
   templateUrl: './view.component.html',
@@ -95,33 +100,32 @@ export class ViewComponent implements OnInit, OnDestroy {
     return this.metadata.fileTypes.original !== undefined;
   }
 
+  private previewWidth = 0;
   public get previewLink(): string {
     if (this.metadata === null) return '';
 
     // Get width of screen in pixels
     const width = window.innerWidth * window.devicePixelRatio;
+    const fitting =
+      PreviewWidths.find((step) => step >= width) ?? PreviewWidths.at(-1)!;
+    // The one that is already here still fits when the window gets smaller
+    this.previewWidth = Math.max(this.previewWidth, fitting);
 
     return (
       this.imageService.GetImageURL(this.id, this.metadata.fileTypes.master) +
-      (width > 1 ? `?width=${width}&shrinkonly=yes` : '')
+      `?width=${this.previewWidth}&shrinkonly=yes`
     );
   }
 
-  private imageLinksCache: Record<string, ImageLinks> = {};
   public get imageLinks(): ImageLinks {
     if (!this.id) return new ImageLinks();
-    if (this.imageLinksCache[this.selectedFormat] !== undefined)
-      return this.imageLinksCache[this.selectedFormat];
 
     const format = this.selectedFormat;
-    const links = this.imageService.CreateImageLinksFromID(
+    return this.imageService.CreateImageLinksFromID(
       this.id,
       format === 'original' ? null : format,
       this.image?.file_name,
     );
-
-    this.imageLinksCache[format] = links;
-    return links;
   }
 
   async ngOnInit() {
@@ -206,14 +210,8 @@ export class ViewComponent implements OnInit, OnDestroy {
 
     if (expires_at === null || this.destroyRef.destroyed) return;
 
-    const remaining = expires_at.getTime() - Date.now();
-    if (remaining <= 0) {
-      this.errorService.quitWarn('Image expired', this.logger);
-      return;
-    }
-    // Browser timer delays are signed 32-bit milliseconds.
-    this.expires_timeout = timer(Math.min(remaining, 0x7fffffff)).subscribe(
-      () => this.subscribeTimeout(expires_at),
+    this.expires_timeout = TimerAt(expires_at).subscribe(() =>
+      this.errorService.quitWarn('Image expired', this.logger),
     );
   }
 }

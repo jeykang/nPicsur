@@ -1,11 +1,11 @@
 import * as z from 'zod';
 import { IsEntityID } from '../validators/entity-id.validator.js';
 import { IsStringList } from '../validators/string-list.validator.js';
-import { IsPlainTextPwd, IsUsername } from '../validators/user.validators.js';
+import { IsNewPassword, IsUsername } from '../validators/user.validators.js';
 
 export const SimpleUserSchema = z.object({
   username: IsUsername(),
-  password: IsPlainTextPwd(),
+  password: IsNewPassword(),
   roles: IsStringList(),
 });
 

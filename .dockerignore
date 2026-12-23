@@ -8,6 +8,7 @@
 worker/target
 **/*.log
 backend/test/e2e/.output
+backend/test/browser/.output
 support
 temp
 Dockerfile

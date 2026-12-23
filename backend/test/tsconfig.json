@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["**/*.ts", "../vitest.e2e.config.ts"],
+  "include": ["**/*.ts", "../vitest.e2e.config.ts", "../playwright.config.ts"],
   "exclude": [],
   "compilerOptions": {
     "noEmit": true,

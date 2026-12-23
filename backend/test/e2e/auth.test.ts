@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, inject, it } from 'vitest';
 import {
   Client,
   createUser,
   expectFailure,
   expectSuccess,
 } from './helpers/client.js';
+import { makePng } from './helpers/images.js';
 
 describe('authentication', () => {
   it('logs in the admin user', async () => {
@@ -50,6 +51,58 @@ describe('authentication', () => {
       username: 'x',
     });
     expect(res.json.success).toBe(false);
+
+    for (const body of [
+      { username: 'admin', password: 12345678 },
+      { username: 12345678, password: 'some-password' },
+      { username: 'ad\0min', password: 'some-password' },
+    ]) {
+      const refused = await Client.guest().post('/api/user/login', body);
+      expectFailure(refused, 400, 'usrvalidation');
+    }
+  });
+
+  // Only that much of a password is used, the rest could be anything
+  it('only lets passwords of up to 72 bytes be set', async () => {
+    const admin = await Client.admin();
+    const longest = 'é'.repeat(36);
+    const user = await createUser(admin, [], longest);
+
+    expectFailure(
+      await user.client.post('/api/user/me/password', {
+        current_password: longest,
+        new_password: longest + '!',
+      }),
+      400,
+      'usrvalidation',
+    );
+    expectFailure(
+      await admin.post('/api/user/update', {
+        id: user.id,
+        password: longest + '!',
+      }),
+      400,
+      'usrvalidation',
+    );
+    expectFailure(
+      await admin.post('/api/user/create', {
+        username: user.username + 'x',
+        password: longest + '!',
+        roles: [],
+      }),
+      400,
+      'usrvalidation',
+    );
+
+    // Longer ones from before still work, both to log in and to change them
+    const older = longest + ' and what was typed after it';
+    const client = await Client.user(user.username, older);
+    expectSuccess(
+      await client.post('/api/user/me/password', {
+        current_password: older,
+        new_password: 'my-new-password',
+      }),
+    );
   });
 
   it('treats anonymous requests as the guest user', async () => {
@@ -69,6 +122,30 @@ describe('authentication', () => {
     client.jwt = 'not.a.jwt';
     const perms = expectSuccess(await client.get('/api/user/me/permissions'));
     expect(perms.permissions).not.toContain('image-upload');
+  });
+
+  it('falls back to guest for the token of a deleted user', async () => {
+    const admin = await Client.admin();
+    const { client, id } = await createUser(admin);
+    const image = await admin.uploadOk(await makePng());
+    expectSuccess(await admin.post('/api/user/delete', { id }));
+
+    const guest = expectSuccess(
+      await Client.guest().get('/api/user/me/permissions'),
+    );
+    expect(expectSuccess(await client.get('/api/user/me/permissions'))).toEqual(
+      guest,
+    );
+    // Guests may not, which tells the frontend to forget the token
+    expectFailure(await client.get('/api/user/me'), 403, 'permission');
+
+    expectSuccess(await client.get('/api/info'));
+    expect((await client.get(`/i/${image.id}.png`)).status).toBe(200);
+    // Browsers send the old token along when logging in again
+    await client.login('admin', inject('adminPassword'));
+    expect(expectSuccess(await client.get('/api/user/me')).user.username).toBe(
+      'admin',
+    );
   });
 
   it('keeps working with the refreshed token from /me', async () => {

@@ -57,6 +57,8 @@ export class PaginatorComponent implements OnInit {
   private calculateRanges() {
     if (this.totalPages <= this.shownPages) {
       this.pagesRange = [1, this.totalPages];
+      this.firstPagesRange = null;
+      this.lastPagesRange = null;
       return;
     }
 

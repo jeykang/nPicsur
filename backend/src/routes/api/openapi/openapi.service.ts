@@ -19,6 +19,7 @@ import { ImageFullIdPipe } from '../../../decorators/image-id/image-full-id.pipe
 import { ImageIdPipe } from '../../../decorators/image-id/image-id.pipe.js';
 import { MultiPartPipe } from '../../../decorators/multipart/multipart.pipe.js';
 import { LocalAuthGuard } from '../../../managers/auth/guards/local-auth.guard.js';
+import { LoginOnlyGuard } from '../../../managers/auth/guards/login-only.guard.js';
 import type { Permissions } from '../../../models/constants/permissions.const.js';
 
 type Schema = Record<string, any>;
@@ -257,13 +258,16 @@ export class OpenApiService {
       Reflect.getMetadata('permissions', controller) ??
       [];
 
+    const loginOnly = guards.includes(LoginOnlyGuard);
     const status = this.status(handler, method);
     return {
       description:
-        permissions.length === 0
+        (permissions.length === 0
           ? 'No permissions required.'
-          : `Required permissions: ${permissions.join(', ')}.`,
+          : `Required permissions: ${permissions.join(', ')}.`) +
+        (loginOnly ? ' Does not accept API keys.' : ''),
       'x-permissions': permissions,
+      ...(loginOnly ? { security: [{}, { jwt: [] }] } : {}),
       ...(parameters.length > 0 ? { parameters } : {}),
       ...(requestBody !== undefined ? { requestBody } : {}),
       responses: {

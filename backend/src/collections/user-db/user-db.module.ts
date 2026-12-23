@@ -2,6 +2,10 @@ import { Logger, Module, OnModuleInit } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
 import { generateRandomString } from 'picsur-shared/dist/util/random';
+import {
+  MaxPasswordBytes,
+  PasswordBytes,
+} from 'picsur-shared/dist/validators/user.validators';
 import { AuthConfigService } from '../../config/early/auth.config.service.js';
 import { EarlyConfigModule } from '../../config/early/early-config.module.js';
 import { EUserOidcBackend } from '../../database/entities/users/user-oidc.entity.js';
@@ -57,6 +61,11 @@ export class UserDbModule implements OnModuleInit {
           'for the "admin" user: ' +
           password +
           ' (it will not be shown again, change it after logging in)',
+      );
+    } else if (PasswordBytes(password) > MaxPasswordBytes) {
+      this.logger.warn(
+        `PICSUR_ADMIN_PASSWORD is longer than ${MaxPasswordBytes} bytes, ` +
+          'whatever comes after that is ignored when logging in',
       );
     }
 

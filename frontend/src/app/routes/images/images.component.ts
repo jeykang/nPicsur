@@ -17,7 +17,6 @@ import {
   map,
   merge,
   switchMap,
-  timer,
 } from 'rxjs';
 import {
   AddToAlbumDialogComponent,
@@ -30,6 +29,7 @@ import { Logger } from '../../services/logger/logger.service';
 import { BSScreenSize, BootstrapService } from '../../util/bootstrap.service';
 import { DialogService } from '../../util/dialog-manager/dialog.service';
 import { ErrorService } from '../../util/error-manager/error.service';
+import { TimerAt } from '../../util/timer-at';
 import { MatButton } from '@angular/material/button';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
@@ -323,7 +323,9 @@ export class ImagesComponent implements OnInit {
         merge(
           ...images
             .filter((i) => i.expires_at !== null)
-            .map((i) => timer(i.expires_at ?? new Date(0)).pipe(map(() => i))),
+            .map((i) =>
+              TimerAt(i.expires_at ?? new Date(0)).pipe(map(() => i)),
+            ),
         ),
       ),
     ) as Observable<EImage>;

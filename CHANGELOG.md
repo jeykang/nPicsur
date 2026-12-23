@@ -1,5 +1,53 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Upload several images at once by choosing, dropping, or pasting them. Picsur lists the links when they are done, and says why a file was refused.
+
+### Changed
+
+- API keys can no longer create API keys, create or change users, or change roles or server settings. Scripts that do any of these need a login token. See the [API documentation](README.md#api).
+- New passwords can be up to 72 bytes long. Anything after that was never checked when logging in. Longer existing passwords still work.
+- New usernames must differ from existing ones in more than case. Existing users keep their names.
+- The API refuses unknown roles when creating or changing users, and changes to a username. It used to ignore the new username and report success.
+- Image names can be up to 255 characters long. Uploads with longer file names are shortened.
+- CLI commands refuse options and arguments they do not know.
+
+### Fixed
+
+- Uploads to an S3 bucket that stops answering fail after about a minute, and no longer block the rest of the API while they wait.
+- Visitors whose account was deleted while they were logged in can use the site as a guest and log in again. Every page used to fail for them.
+- Mistyping `--dry-run` in a cleanup command no longer deletes files.
+- The role editor shows the permissions of custom roles, so they can be removed too. A role that could not be loaded can no longer be saved without its permissions.
+- Images that expire in more than 24 days no longer disappear from **My images**.
+- Leaving the page during an upload no longer brings you back to it.
+- The browser's Back button shows the previous page of the gallery and of albums.
+- Page buttons match the number of results after a search.
+- Removing the last image on a page of an album shows the page before it instead of an empty album.
+- **My images** is only shown to users who have permission to manage images.
+- The API keys page no longer lists the keys of all users when it loads slowly for an admin.
+- Images load when Picsur is opened by its IPv6 address.
+- The site asks for the server info again when the first request for it fails.
+- Converted images that are in use are kept when `PICSUR_REMOVE_DERIVATIVES_AFTER` is less than a day.
+- An empty `PICSUR_PORT` means the default port instead of a random one. Limits that are not a number, such as `PICSUR_MAX_FILE_SIZE=50MB`, are reported in the log.
+- Invalid characters in requests, and creating the same user or role twice at once, no longer cause internal server errors.
+- Gallery and album pages no longer repeat or skip images that were added at the same moment.
+- Several errors that got lost are logged.
+
+### Faster
+
+- Images are sent to any number of viewers at once when they need no conversion. Viewers used to wait for each other.
+- The image page asks for one of a few sizes instead of the exact width of the window, so more visitors share a converted version. When an image has 50 converted versions, a new one replaces the one that was unused the longest. New ones used to be converted again for every request.
+
+### Security
+
+- Fixed a crash when an API key was deleted while it was in use. Any user who could create API keys could stop the server this way.
+- A leaked API key can no longer be used to gain access that outlasts it, see above.
+- The HTML link of an image escapes the name of the image.
+- Picsur no longer tells browsers to require HTTPS for all subdomains of its address (HSTS). Browsers [replace the old rule](https://www.rfc-editor.org/rfc/rfc6797#section-8.1) on their next visit.
+
 ## 0.7.4
 
 ### Changed

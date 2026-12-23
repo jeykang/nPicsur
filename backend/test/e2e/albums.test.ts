@@ -5,6 +5,7 @@ import {
   expectFailure,
   expectSuccess,
 } from './helpers/client.js';
+import { connectDb } from './helpers/db.js';
 import { makePng } from './helpers/images.js';
 
 describe('albums', () => {
@@ -120,6 +121,45 @@ describe('albums', () => {
     );
     expect(removed.image_count).toBe(2);
     expect(removed.cover_id).toBe(two);
+  });
+
+  it('keeps images added at the same moment on their page', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) ids.push(await upload(alice));
+    const album = expectSuccess(
+      await alice.client.post('/api/album/create', { name: 'At once' }),
+    );
+    expectSuccess(
+      await alice.client.post('/api/album/images/add', {
+        id: album.id,
+        image_ids: ids,
+      }),
+    );
+    const db = await connectDb();
+    await db.query(
+      'UPDATE e_album_image_backend SET added = now() WHERE album_id = $1',
+      [album.id],
+    );
+    await db.end();
+
+    const pages: string[] = [];
+    for (let page = 0; page < 3; page++) {
+      const list = expectSuccess(
+        await Client.guest().post('/api/album/images', {
+          id: album.id,
+          count: 2,
+          page,
+        }),
+      );
+      pages.push(...list.results.map((image: any) => image.id));
+    }
+    expect(pages).toEqual(ids.sort().reverse());
+
+    // The cover is the first of them
+    const info = expectSuccess(
+      await Client.guest().post('/api/album/info', { id: album.id }),
+    );
+    expect(info.album.cover_id).toBe(pages[0]);
   });
 
   it('can be seen by anyone with the link', async () => {

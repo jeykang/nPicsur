@@ -114,6 +114,8 @@ export class AlbumDbService {
         .where('entry.album_id = :id', { id })
         .andWhere(NotExpired, { now: new Date() })
         .orderBy('entry.added', 'DESC')
+        // Images added at the same moment stay on their page
+        .addOrderBy('entry.image_id', 'DESC')
         .offset(count * page)
         .limit(count)
         .getManyAndCount();
@@ -266,6 +268,7 @@ export class AlbumDbService {
       .distinctOn(['entry.album_id'])
       .orderBy('entry.album_id')
       .addOrderBy('entry.added', 'DESC')
+      .addOrderBy('entry.image_id', 'DESC')
       .getRawMany();
 
     let containing: Set<string> | undefined;

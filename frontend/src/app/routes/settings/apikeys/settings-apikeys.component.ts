@@ -8,7 +8,7 @@ import { MatPaginator, PageEvent } from '@angular/material/paginator';
 import { AutoUnsubscribe } from 'ngx-auto-unsubscribe-decorator';
 import { EApiKey } from 'picsur-shared/dist/entities/apikey.entity';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { BehaviorSubject, filter, firstValueFrom, Subject } from 'rxjs';
 import { ApiKeysService } from '../../../services/api/apikeys.service';
 import { UserService } from '../../../services/api/user.service';
 import { Logger } from '../../../services/logger/logger.service';
@@ -184,10 +184,15 @@ export class SettingsApiKeysComponent implements OnInit {
     pageSize: number,
     pageIndex: number,
   ): Promise<boolean> {
+    // Right after loading the page it is not known yet who this is. Admins
+    // would get the keys of everyone when not asking for their own.
+    const user = await firstValueFrom(
+      this.userService.live.pipe(filter((user) => user !== null)),
+    );
     const response = await this.apikeysService.getApiKeys(
       pageSize,
       pageIndex,
-      this.userService.snapshot?.id,
+      user.id,
     );
     if (HasFailed(response)) {
       this.errorService.showFailure(response, this.logger);

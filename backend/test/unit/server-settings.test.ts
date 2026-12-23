@@ -1,7 +1,9 @@
+import { Logger } from '@nestjs/common';
 import { ServerSetting } from 'picsur-shared/dist/dto/server-settings.dto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   GetServerSetting,
+  GetServerSettingAnyNumber,
   GetServerSettingBool,
   GetServerSettingDuration,
   GetServerSettingNumber,
@@ -62,6 +64,26 @@ describe('server settings', () => {
     expect(GetServerSettingDuration(ServerSetting.ConversionTimeLimit)).toBe(
       60_000,
     );
+  });
+
+  it('take any number for those that are older than their limits', () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    const maxSize = () => GetServerSettingAnyNumber(size);
+    expect(maxSize()).toBe(128_000_000);
+    vi.stubEnv('PICSUR_MAX_FILE_SIZE', '1000');
+    expect(maxSize()).toBe(1000);
+    vi.stubEnv('PICSUR_MAX_FILE_SIZE', '');
+    expect(maxSize()).toBe(128_000_000);
+    expect(warn).not.toHaveBeenCalled();
+
+    // Only says it once, this is read for every upload
+    vi.stubEnv('PICSUR_MAX_FILE_SIZE', '50MB');
+    expect(maxSize()).toBe(128_000_000);
+    expect(maxSize()).toBe(128_000_000);
+    expect(warn.mock.calls).toEqual([
+      ['PICSUR_MAX_FILE_SIZE is ignored: Should be a whole number'],
+    ]);
+    warn.mockRestore();
   });
 
   it('take effect right away when saved, or when Picsur restarts', () => {

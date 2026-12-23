@@ -11,6 +11,7 @@ import {
   ServerSettingList,
 } from 'picsur-shared/dist/dto/server-settings.dto';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
+import { CliUsage, ParseCliArguments } from './cli-arguments.js';
 import { ImageDBModule } from './collections/image-db/image-db.module.js';
 import { ImageDBService } from './collections/image-db/image-db.service.js';
 import {
@@ -30,35 +31,6 @@ import {
   UseStoredServerSettings,
 } from './config/server-settings.js';
 import { DatabaseModule } from './database/database.module.js';
-
-const usage = `Usage: node dist/cli.js <command>
-
-Commands:
-  storage status          Show image storage locations and usage
-  storage migrate         Move images to the configured storage destination.
-                          Uses saved settings or PICSUR_STORAGE_DRIVER.
-                          Discarded conversions are recreated on demand.
-                          Safe to run while Picsur is active.
-  storage gc [--dry-run] [--min-age <seconds>]
-                          Delete unused files from the bucket and directory.
-                          Skips files under an hour old to protect uploads
-                          in progress; --min-age changes this cutoff.
-  images delete-orphaned [--dry-run]
-                          Delete images left by users deleted in Picsur 0.5.
-                          Newer versions delete images with their owner.
-  settings list           Show settings and their sources, in priority order:
-                          saved value, environment variable, default.
-  settings reset <setting>...
-                          Clear saved values to restore environment values
-                          or defaults. Accepts names such as password_login
-                          or PICSUR_PASSWORD_LOGIN. Restart Picsur to apply.
-`;
-
-const commands: Record<string, string[]> = {
-  storage: ['status', 'migrate', 'gc'],
-  images: ['delete-orphaned'],
-  settings: ['list', 'reset'],
-};
 
 // Accepts both password_login and PICSUR_PASSWORD_LOGIN
 function settingByName(name: string): ServerSetting | null {
@@ -101,10 +73,6 @@ async function resetSettings(names: string[]): Promise<number> {
     }
     keys.push(key);
   }
-  if (keys.length === 0) {
-    console.log(usage);
-    return 1;
-  }
 
   const removed = await RemoveStoredServerSettings(keys);
   for (const key of keys) {
@@ -135,28 +103,29 @@ async function resetSettings(names: string[]): Promise<number> {
 class CliModule {}
 
 async function main(args: string[]): Promise<number> {
-  const [group, command, ...flags] = args;
-  if (
-    !Object.hasOwn(commands, group ?? '') ||
-    !commands[group].includes(command)
-  ) {
-    console.log(usage);
-    return group === undefined || group === '--help' ? 0 : 1;
+  const parsed = ParseCliArguments(args);
+  if (HasFailed(parsed)) {
+    console.error(`${parsed.getReason()}\n\n${CliUsage}`);
+    return 1;
+  }
+  if (parsed.command === 'help') {
+    console.log(CliUsage);
+    return 0;
   }
 
   UseStoredServerSettings(await LoadStoredServerSettings());
-  if (group === 'settings') {
-    if (command === 'list') {
-      listSettings();
-      return 0;
-    }
-    return resetSettings(flags);
+  if (parsed.command === 'settings list') {
+    listSettings();
+    return 0;
   }
+  if (parsed.command === 'settings reset') return resetSettings(parsed.names);
 
   const app = await NestFactory.createApplicationContext(CliModule, {
     logger: ['error', 'warn', 'log'],
   });
-  const logger = new Logger(group === 'images' ? 'Images' : 'Storage');
+  const logger = new Logger(
+    parsed.command === 'images delete-orphaned' ? 'Images' : 'Storage',
+  );
 
   try {
     const maintenance = app.get(ImageStorageMaintenanceService);
@@ -165,12 +134,12 @@ async function main(args: string[]): Promise<number> {
     const counted = (counts: LocationCounts) =>
       `${counts.database} in the database, ${counts.s3} in S3, ${counts.filesystem} on disk`;
 
-    if (command === 'status') {
+    if (parsed.command === 'storage status') {
       const status = await maintenance.status();
       logger.log(`New images are stored in: ${driver}`);
       logger.log(`Image files: ${counted(status.files)}`);
       logger.log(`Converted versions: ${counted(status.derivatives)}`);
-    } else if (command === 'migrate') {
+    } else if (parsed.command === 'storage migrate') {
       logger.log(`Moving all image data to: ${driver}`);
       const result = await maintenance.migrate();
       logger.log(
@@ -191,19 +160,12 @@ async function main(args: string[]): Promise<number> {
             '(which locks those tables while it runs)',
         );
       }
-    } else if (command === 'gc') {
+    } else if (parsed.command === 'storage gc') {
       if (storages.configured.length === 0) {
         logger.error('No bucket or directory configured. Nothing to clean up');
         return 1;
       }
-      const dryRun = flags.includes('--dry-run');
-      const minAgeFlag = flags.indexOf('--min-age');
-      const minAgeSeconds =
-        minAgeFlag >= 0 ? Number(flags[minAgeFlag + 1]) : undefined;
-      if (minAgeSeconds !== undefined && !(minAgeSeconds >= 0)) {
-        console.log(usage);
-        return 1;
-      }
+      const { dryRun, minAgeSeconds } = parsed;
       const result = await maintenance.gc(
         dryRun,
         minAgeSeconds === undefined ? undefined : minAgeSeconds * 1000,
@@ -214,9 +176,9 @@ async function main(args: string[]): Promise<number> {
             ? `, including everything of ${result.orphanedImages} deleted images`
             : ''),
       );
-    } else if (command === 'delete-orphaned') {
+    } else if (parsed.command === 'images delete-orphaned') {
       const images = app.get(ImageDBService);
-      if (flags.includes('--dry-run')) {
+      if (parsed.dryRun) {
         const orphaned = await images.countOrphaned();
         if (HasFailed(orphaned)) {
           logger.error(orphaned.getReason(), orphaned.getDebugMessage());

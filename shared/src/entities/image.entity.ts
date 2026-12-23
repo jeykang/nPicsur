@@ -1,6 +1,9 @@
 import * as z from 'zod';
 import { IsEntityID } from '../validators/entity-id.validator.js';
 
+// Of new names, there was no limit before
+export const MaxFileNameLength = 255;
+
 export const EImageSchema = z.object({
   id: IsEntityID(),
   user_id: IsEntityID(),

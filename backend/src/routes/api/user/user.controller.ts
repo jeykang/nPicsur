@@ -17,6 +17,7 @@ import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { LoginConfigService } from '../../../config/early/login.config.service.js';
 import { EasyThrottle } from '../../../decorators/easy-throttle.decorator.js';
 import {
+  LoginOnly,
   NoPermissions,
   RequiredPermissions,
   UseLocalAuth,
@@ -27,7 +28,7 @@ import {
 } from '../../../decorators/request-user.decorator.js';
 import { Returns } from '../../../decorators/returns.decorator.js';
 import { AuthManagerService } from '../../../managers/auth/auth-manager.service.js';
-import { ApiKeyPrefix } from '../../../managers/auth/guards/apikey.strategy.js';
+import { UsesApiKey } from '../../../managers/auth/guards/apikey.strategy.js';
 import { Permission } from '../../../models/constants/permissions.const.js';
 import {
   EUserBackend2EUser,
@@ -102,8 +103,7 @@ export class UserController {
 
     // An api key cannot be exchanged for a session token, that token would
     // keep working after the api key is deleted
-    const viaApiKey = req.headers.authorization?.startsWith(ApiKeyPrefix);
-    const token = viaApiKey
+    const token = UsesApiKey(req)
       ? ''
       : ThrowIfFailed(await this.authService.createToken(session));
 
@@ -113,17 +113,12 @@ export class UserController {
   @Post('me/password')
   @Returns(UserChangePasswordResponse)
   @RequiredPermissions(Permission.UserKeepLogin)
+  @LoginOnly('change your password')
   @EasyThrottle(10, 300)
   async changePassword(
     @ReqUserID() userid: string,
     @Body() body: UserChangePasswordRequest,
-    @Req() req: FastifyRequest,
   ): Promise<UserChangePasswordResponse> {
-    // This hands out a session token, which api keys cannot be exchanged for
-    if (req.headers.authorization?.startsWith(ApiKeyPrefix)) {
-      throw Fail(FT.Permission, 'Log in to change your password');
-    }
-
     const user = ThrowIfFailed(
       await this.usersService.changePassword(
         userid,

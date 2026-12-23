@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { Fail, FT } from 'picsur-shared/dist/types/failable';
 import { ZodDtoStatic } from 'picsur-shared/dist/util/create-zod-dto';
+import { HasNul } from '../../util/has-nul.js';
 
 export interface ZodValidationPipeOptions {
   validateCustom?: boolean;
@@ -34,6 +35,13 @@ export class ZodValidationPipe implements PipeTransform {
 
       if (!parseResult.success) {
         throw Fail(FT.UsrValidation, 'Invalid data', parseResult.error);
+      }
+      if (HasNul(parseResult.data)) {
+        throw Fail(
+          FT.UsrValidation,
+          'Invalid data',
+          'Contains a NUL character',
+        );
       }
 
       return parseResult.data;

@@ -3,7 +3,11 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy as JwtPassportStrategy } from 'passport-jwt';
 import { JwtDataSchema } from 'picsur-shared/dist/dto/jwt.dto';
 import { EUser } from 'picsur-shared/dist/entities/user.entity';
-import { ThrowIfFailed } from 'picsur-shared/dist/types/failable';
+import {
+  FT,
+  HasFailed,
+  ThrowIfFailed,
+} from 'picsur-shared/dist/types/failable';
 import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { JwtAlgorithm } from '../../../config/late/jwt.config.service.js';
 import { toSessionUser } from '../../../models/transformers/user.transformer.js';
@@ -32,11 +36,12 @@ export class JwtStrategy extends PassportStrategy(JwtPassportStrategy, 'jwt') {
       return false;
     }
 
-    const backendUser = ThrowIfFailed(
-      await this.usersService.findOne(result.data.uid),
-    );
+    const found = await this.usersService.findOne(result.data.uid);
+    // The user was deleted, so the token is worth as much as an expired one.
+    // Other failures say nothing about the token.
+    if (HasFailed(found) && found.getType() === FT.NotFound) return false;
 
-    const user = toSessionUser(backendUser);
+    const user = toSessionUser(ThrowIfFailed(found));
     const { generation, iat } = result.data;
     if (generation !== undefined) {
       if (generation !== user.generation) return false;

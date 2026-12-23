@@ -11,7 +11,7 @@ import {
   FT,
   HasFailed,
 } from 'picsur-shared/dist/types/failable';
-import { EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { EImageDerivativeBackend } from '../../database/entities/images/image-derivative.entity.js';
 import { EImageFileBackend } from '../../database/entities/images/image-file.entity.js';
 import { ExternalStorage } from '../external-storage/external-storage.js';
@@ -77,12 +77,13 @@ export class ImageFileDBService {
     private readonly storages: ExternalStorageService,
   ) {}
 
-  // Files are only written once, when an image is uploaded
-  public async setFile(
+  // Stores the data of a file of a new image, and returns the row that says
+  // where it is. That still has to be saved, together with the image. Files
+  // are only written once, when an image is uploaded.
+  public async storeFile(
     imageId: string,
     { variant, data, filetype }: UploadFile,
-    manager: EntityManager,
-  ): AsyncFailable<true> {
+  ): AsyncFailable<EImageFileBackend> {
     const imageFile = new EImageFileBackend();
     imageFile.image_id = imageId;
     imageFile.variant = variant;
@@ -97,14 +98,12 @@ export class ImageFileDBService {
     imageFile.data = location.data;
     imageFile.storage = location.storage;
     imageFile.storage_key = location.storage_key;
+    return imageFile;
+  }
 
-    try {
-      await manager.save(imageFile);
-    } catch (e) {
-      return Fail(FT.Database, e);
-    }
-
-    return true;
+  // Removes what storeFile stored, for rows that were not saved after all
+  public async discardFiles(files: EImageFileBackend[]): Promise<void> {
+    await this.deleteStored(files);
   }
 
   public async getFile(
@@ -382,7 +381,7 @@ export class ImageFileDBService {
       if (!storage?.isConfigured) continue;
       const result = await storage.delete(storageKeys);
       if (HasFailed(result)) {
-        result.print(this.logger, { prefix: 'Deleting converted versions:' });
+        result.print(this.logger, { prefix: 'Deleting stored files:' });
       }
     }
   }

@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
 import { ImageListFilters } from 'picsur-shared/dist/dto/api/image-manage.dto';
 import { ImageEntryVariant } from 'picsur-shared/dist/dto/image-entry-variant.enum';
 import {
   AsyncFailable,
   Fail,
   FT,
+  HasFailed,
   IsFailure,
-  ThrowIfFailed,
 } from 'picsur-shared/dist/types/failable';
 import { FindResult } from 'picsur-shared/dist/types/find-result';
 import { generateRandomString } from 'picsur-shared/dist/util/random';
@@ -46,6 +47,7 @@ export class ImageDBService {
     files: UploadFile[],
   ): AsyncFailable<EImageBackend> {
     const imageEntity = new EImageBackend();
+    imageEntity.id = randomUUID();
     imageEntity.user_id = userid;
     imageEntity.created = new Date();
     imageEntity.file_name = filename;
@@ -53,6 +55,20 @@ export class ImageDBService {
     imageEntity.listed = false;
     if (withDeleteKey) imageEntity.delete_key = generateRandomString(32);
 
+    // The data goes first, as a bucket can take long to accept it. During the
+    // transaction below, a few uploads waiting for that would hold every
+    // database connection there is, and nothing else would work.
+    const rows: EImageFileBackend[] = [];
+    for (const file of files) {
+      const row = await this.imageFiles.storeFile(imageEntity.id, file);
+      if (HasFailed(row)) {
+        await this.imageFiles.discardFiles(rows);
+        return row;
+      }
+      rows.push(row);
+    }
+
+    let committing = false;
     try {
       return await this.imageRepo.manager.transaction(async (manager) => {
         // Account deletion holds a write lock while collecting image IDs.
@@ -62,23 +78,16 @@ export class ImageDBService {
           lock: { mode: 'pessimistic_read' },
         });
         if (!owner) throw Fail(FT.NotFound, 'Upload owner no longer exists');
-        const image = await manager.save(imageEntity);
-        try {
-          for (const file of files) {
-            ThrowIfFailed(
-              await this.imageFiles.setFile(image.id, file, manager),
-            );
-          }
-        } catch (error) {
-          // This upload owns its new ID. Roll back every external variant too.
-          await this.imageFiles.deleteStoredData([image.id]);
-          throw error;
-        }
-        if (image.delete_key === null) delete image.delete_key;
-        return image;
+        await manager.insert(EImageBackend, imageEntity);
+        for (const row of rows) await manager.insert(EImageFileBackend, row);
+        if (imageEntity.delete_key === null) delete imageEntity.delete_key;
+        committing = true;
+        return imageEntity;
       });
     } catch (error) {
-      // A failure during commit can leave unreferenced external bytes for GC.
+      // After a failure during commit the image may exist all the same. Its
+      // data then stays, and is left for GC when it does not.
+      if (!committing) await this.imageFiles.discardFiles(rows);
       return IsFailure(error) ? error : Fail(FT.Database, error);
     }
   }

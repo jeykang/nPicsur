@@ -33,6 +33,13 @@ import {
 // DeleteObjects accepts at most this many keys per request
 const DELETE_BATCH_SIZE = 1000;
 
+// A bucket that does not answer within this many milliseconds is not going to.
+// Requests then fail, instead of waiting for as long as it hangs.
+const ANSWER_TIMEOUT = 60_000;
+// Uploads get longer, as they are only answered once everything is sent. This
+// many bytes per millisecond is slow, about half a megabit per second.
+const MIN_UPLOAD_SPEED = 64;
+
 // Objects are laid out per image, so everything belonging to an image lives
 // under one prefix:
 //   <prefix>images/<image id>/<variant>
@@ -86,7 +93,9 @@ export class ObjectStorageService
     const { client, config } = this.assertConfigured();
 
     try {
-      await client.send(new HeadBucketCommand({ Bucket: config.bucket }));
+      await WithTimeout((options) =>
+        client.send(new HeadBucketCommand({ Bucket: config.bucket }), options),
+      );
       return true;
     } catch (e) {
       if (!IsNotFound(e)) {
@@ -100,7 +109,12 @@ export class ObjectStorageService
 
     this.logger.log(`Bucket "${config.bucket}" does not exist, creating it`);
     try {
-      await client.send(new CreateBucketCommand({ Bucket: config.bucket }));
+      await WithTimeout((options) =>
+        client.send(
+          new CreateBucketCommand({ Bucket: config.bucket }),
+          options,
+        ),
+      );
       return true;
     } catch (e) {
       return Fail(
@@ -119,14 +133,19 @@ export class ObjectStorageService
     const { client, config } = this.assertConfigured();
 
     try {
-      await client.send(
-        new PutObjectCommand({
-          Bucket: config.bucket,
-          Key: key,
-          Body: data,
-          ContentType: contentType,
-          ContentLength: data.length,
-        }),
+      await WithTimeout(
+        (options) =>
+          client.send(
+            new PutObjectCommand({
+              Bucket: config.bucket,
+              Key: key,
+              Body: data,
+              ContentType: contentType,
+              ContentLength: data.length,
+            }),
+            options,
+          ),
+        ANSWER_TIMEOUT + data.length / MIN_UPLOAD_SPEED,
       );
       return true;
     } catch (e) {
@@ -138,8 +157,11 @@ export class ObjectStorageService
     const { client, config } = this.assertConfigured();
 
     try {
-      const result = await client.send(
-        new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+      const result = await WithTimeout((options) =>
+        client.send(
+          new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+          options,
+        ),
       );
       if (!result.Body) return Fail(FT.NotFound, 'Image not found');
       return Buffer.from(await result.Body.transformToByteArray());
@@ -155,8 +177,11 @@ export class ObjectStorageService
     const { client, config } = this.assertConfigured();
 
     try {
-      const result = await client.send(
-        new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+      const result = await WithTimeout((options) =>
+        client.send(
+          new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+          options,
+        ),
       );
       if (!result.Body) return Fail(FT.NotFound, 'Image not found');
       // Always a stream in Node
@@ -180,14 +205,17 @@ export class ObjectStorageService
     for (let i = 0; i < keys.length; i += DELETE_BATCH_SIZE) {
       const batch = keys.slice(i, i + DELETE_BATCH_SIZE);
       try {
-        const result = await client.send(
-          new DeleteObjectsCommand({
-            Bucket: config.bucket,
-            Delete: {
-              Objects: batch.map((Key) => ({ Key })),
-              Quiet: true,
-            },
-          }),
+        const result = await WithTimeout((options) =>
+          client.send(
+            new DeleteObjectsCommand({
+              Bucket: config.bucket,
+              Delete: {
+                Objects: batch.map((Key) => ({ Key })),
+                Quiet: true,
+              },
+            }),
+            options,
+          ),
         );
         const errors = (result.Errors ?? []).filter(
           (error) => error.Code !== 'NoSuchKey',
@@ -235,13 +263,16 @@ export class ObjectStorageService
     try {
       let token: string | undefined;
       do {
-        const page = await client.send(
-          new ListObjectsV2Command({
-            Bucket: config.bucket,
-            Prefix: imagesPrefix,
-            Delimiter: '/',
-            ContinuationToken: token,
-          }),
+        const page = await WithTimeout((options) =>
+          client.send(
+            new ListObjectsV2Command({
+              Bucket: config.bucket,
+              Prefix: imagesPrefix,
+              Delimiter: '/',
+              ContinuationToken: token,
+            }),
+            options,
+          ),
         );
         for (const prefix of page.CommonPrefixes ?? []) {
           if (!prefix.Prefix) continue;
@@ -263,12 +294,15 @@ export class ObjectStorageService
     try {
       let token: string | undefined;
       do {
-        const page = await client.send(
-          new ListObjectsV2Command({
-            Bucket: config.bucket,
-            Prefix: prefix,
-            ContinuationToken: token,
-          }),
+        const page = await WithTimeout((options) =>
+          client.send(
+            new ListObjectsV2Command({
+              Bucket: config.bucket,
+              Prefix: prefix,
+              ContinuationToken: token,
+            }),
+            options,
+          ),
         );
         for (const object of page.Contents ?? []) {
           if (!object.Key) continue;
@@ -301,6 +335,29 @@ export class ObjectStorageService
       );
     }
     return { client: this.client, config: this.config };
+  }
+}
+
+// Fails when the bucket does not answer in time. Only the answer has to come in
+// time: what an object contains is read afterwards, by visitors who may be slow.
+//
+// The SDK's own request timeout does not suit uploads. It also uses that as the
+// time to wait for services to ask for the data, which not all of them do.
+async function WithTimeout<T>(
+  send: (options: { abortSignal: AbortSignal }) => Promise<T>,
+  milliseconds = ANSWER_TIMEOUT,
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), milliseconds);
+  try {
+    return await send({ abortSignal: controller.signal });
+  } catch (e) {
+    if (!controller.signal.aborted) throw e;
+    throw new Error(
+      `The bucket did not answer within ${Math.round(milliseconds / 1000)} seconds`,
+    );
+  } finally {
+    clearTimeout(timer);
   }
 }
 

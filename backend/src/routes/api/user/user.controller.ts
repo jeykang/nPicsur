@@ -66,7 +66,7 @@ export class UserController {
     if (!this.loginConfig.password) {
       throw Fail(
         FT.Permission,
-        'Logging in with a password is turned off, so is registering with one',
+        'Password registration is unavailable because password login is disabled',
       );
     }
     const user = ThrowIfFailed(

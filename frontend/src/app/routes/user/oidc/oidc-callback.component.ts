@@ -41,7 +41,7 @@ export class OidcCallbackComponent implements OnInit {
     if (result.linked) {
       const provider = this.infoService.snapshot.login?.oidc?.name;
       this.errorService.success(
-        `Your ${provider ?? 'provider'} account is linked, you can log in with it`,
+        `Your ${provider ?? 'provider'} account is now linked`,
       );
       this.router.navigate(['/settings/account']);
     } else {

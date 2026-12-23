@@ -60,12 +60,12 @@ export class UserDbModule implements OnModuleInit {
         'PICSUR_ADMIN_PASSWORD is not set, so a random password was generated ' +
           'for the "admin" user: ' +
           password +
-          ' (it will not be shown again, change it after logging in)',
+          ' (logged once). Change it under Settings → Account after logging in.',
       );
     } else if (PasswordBytes(password) > MaxPasswordBytes) {
       this.logger.warn(
-        `PICSUR_ADMIN_PASSWORD is longer than ${MaxPasswordBytes} bytes, ` +
-          'whatever comes after that is ignored when logging in',
+        `PICSUR_ADMIN_PASSWORD exceeds ${MaxPasswordBytes} bytes. ` +
+          `Only the first ${MaxPasswordBytes} bytes count when you log in.`,
       );
     }
 
@@ -76,8 +76,8 @@ export class UserDbModule implements OnModuleInit {
     const hasDefault = await this.usersService.authenticate('admin', 'picsur');
     if (!HasFailed(hasDefault)) {
       this.logger.warn(
-        'The "admin" user still has the old default password "picsur", ' +
-          'anyone can log in as admin. Change it in the settings.',
+        'The "admin" user still uses the default password "picsur". ' +
+          'Change it immediately under Settings → Account.',
       );
     }
   }

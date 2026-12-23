@@ -43,7 +43,7 @@ test('logs in at another provider, and links an account to it', async ({
     await page
       .getByRole('button', { name: 'LINK YOUR EXAMPLE ACCOUNT' })
       .click();
-    await expectMessage(page, 'Your Example account is linked');
+    await expectMessage(page, 'Your Example account is now linked');
     await expect(page.getByRole('button', { name: 'UNLINK' })).toBeEnabled();
   } finally {
     await update(admin, {

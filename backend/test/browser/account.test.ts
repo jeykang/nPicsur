@@ -20,7 +20,7 @@ test('registers, logs out and logs in again', async ({ page, changeRole }) => {
     .getByRole('textbox', { name: 'Confirm password' })
     .fill('correct-horse');
   await form.getByRole('button', { name: 'REGISTER' }).click();
-  await expectMessage(page, 'Registered and logged in');
+  await expectMessage(page, 'Account created. You’re logged in');
 
   await openAccountMenu(page);
   await expect(page.getByRole('heading', { name: username })).toBeVisible();

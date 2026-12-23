@@ -22,13 +22,13 @@ export const CreateUsernameError = (
     case 'required':
       return 'Username is required';
     case 'minlength':
-      return 'Username is too short';
+      return 'Use at least 4 characters';
     case 'maxlength':
-      return 'Username is too long';
+      return 'Use no more than 32 characters';
     case 'pattern':
-      return 'Username can only contain letters and numbers';
+      return 'Use only A–Z, a–z, and 0–9';
     case 'unavailable':
-      return 'Username is already taken';
+      return 'That username is taken. Changing capitalization won’t make it available';
     default:
       return 'Invalid username';
   }
@@ -56,11 +56,11 @@ export const CreatePasswordError = (
     case 'required':
       return 'Password is required';
     case 'minlength':
-      return 'Password is too short';
+      return 'Use at least 4 characters';
     case 'maxlength':
-      return 'Password is too long';
+      return 'Use no more than 1,024 characters';
     case 'maxbytes':
-      return `Password is too long (at most ${MaxPasswordBytes} bytes)`;
+      return `Use at most ${MaxPasswordBytes} bytes. Some characters take more than one byte`;
     case 'compare':
       return 'Passwords do not match';
     default:

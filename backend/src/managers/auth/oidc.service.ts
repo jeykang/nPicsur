@@ -67,7 +67,7 @@ export class OidcService {
   private async configuration(): AsyncFailable<client.Configuration> {
     const config = this.config;
     if (config === null) {
-      return Fail(FT.NotFound, 'Logging in with OpenID Connect is not set up');
+      return Fail(FT.NotFound, 'OpenID Connect is not configured');
     }
 
     this.discovered ??= DiscoverOidc(config);
@@ -79,7 +79,7 @@ export class OidcService {
       this.logger.warn(reason);
       return Fail(
         FT.Internal,
-        `Could not reach ${config.name}, try again later`,
+        `Could not connect to ${config.name}. Try again later`,
         reason,
       );
     }
@@ -134,13 +134,13 @@ export class OidcService {
     if (login === undefined || login.expires < Date.now()) {
       return Fail(
         FT.BadRequest,
-        'This login has expired or was not started in this browser, try again',
+        'This login attempt expired or started in another browser. Log in again using the same browser',
       );
     }
     if (login.userId !== null && login.userId !== requesterId) {
       return Fail(
         FT.BadRequest,
-        'This login was started by someone else, try again',
+        'Your Picsur account changed during login. Start again with the same account',
       );
     }
 
@@ -155,7 +155,7 @@ export class OidcService {
       current = new URL(login.redirectUri);
       current.search = new URL(callbackUrl).search;
     } catch {
-      return Fail(FT.UsrValidation, 'Invalid url');
+      return Fail(FT.UsrValidation, 'Invalid callback URL');
     }
 
     let claims: Record<string, unknown>;
@@ -218,7 +218,7 @@ export class OidcService {
     if (!this.loginConfig.password) {
       return Fail(
         FT.Conflict,
-        'Password login is off, so it cannot be unlinked',
+        'Password login is off. Enable it before unlinking this account',
       );
     }
     const hasPassword = await this.usersService.hasPassword(userId);
@@ -226,7 +226,7 @@ export class OidcService {
     if (!hasPassword) {
       return Fail(
         FT.Conflict,
-        'Set a password first, or you could not log in anymore',
+        'Set a password before unlinking this account so you can still log in',
       );
     }
     return this.logins.unlink(userId, configuration.serverMetadata().issuer);
@@ -258,7 +258,7 @@ export class OidcService {
       if (existing.user_id === userId) return { linked: true, user: null };
       return Fail(
         FT.Conflict,
-        'This provider account is linked to another account',
+        'This provider account is linked to another Picsur account',
       );
     }
 
@@ -288,7 +288,7 @@ export class OidcService {
       if (!config.autoRegister) {
         return Fail(
           FT.Permission,
-          `Your ${config.name} account is not linked to an account here. Log in with your password to link it.`,
+          `Your ${config.name} account is not linked to a Picsur account. ${this.loginConfig.password ? 'Log in with your password and link it under Settings → Account.' : 'Ask an administrator for help.'}`,
         );
       }
       const created = await this.register(
@@ -325,7 +325,7 @@ export class OidcService {
         ThrowIfFailed(await this.usersService.isTaken(username)),
     );
     if (username === null) {
-      return Fail(FT.Conflict, 'Could not find a free username');
+      return Fail(FT.Conflict, 'Could not find an available username');
     }
 
     const user = await this.usersService.create(username, null);

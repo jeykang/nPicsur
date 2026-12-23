@@ -181,6 +181,23 @@ jobs:
           path: backend/test/e2e/.output/server.log
           if-no-files-found: ignore
 
+      - name: Install a browser
+        run: pnpm --filter picsur-backend exec playwright install --with-deps --only-shell chromium
+      - name: Browser tests against the image
+        id: browser
+        run: pnpm --filter picsur-backend test:browser
+        env:
+          E2E_DOCKER_IMAGE: picsur:test
+          E2E_SERVER_ENV: '{"PICSUR_BASE_PATH":"${{ matrix.base_path }}"}'
+      - name: Upload the browser test report
+        if: failure() && steps.browser.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests-${{ env.PLATFORM_PAIR }}
+          path: backend/test/browser/.output
+          # The folder itself counts as one
+          include-hidden-files: true
+
       - name: Log in to the container registry
         if: env.PUBLISH == 'true'
         uses: docker/login-action@v4

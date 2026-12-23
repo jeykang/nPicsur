@@ -22,7 +22,7 @@ A self-hosted image sharing service inspired by Imgur and Pastebin.
 - **Telemetry removed:** instances no longer report their hostname, user count, or image count to the original author.
 - **Updated dependencies:** Node.js 24, NestJS 12, and Fastify 5 for the server; Angular 22 for the frontend.
 - **Docker image** for amd64 and arm64 with HEIC (iPhone photos), JPEG XL and JPEG 2000 support. It is tested in CI before it is published.
-- **End-to-end tests:** CI covers database, S3, and filesystem storage, plus the Docker image.
+- **End-to-end tests:** CI tests database, S3, and filesystem storage, as well as the Docker image and its frontend in a browser.
 
 ## Features
 
@@ -473,7 +473,18 @@ pnpm --filter picsur-backend test:unit
 pnpm --filter picsur-backend test:e2e
 ```
 
-End-to-end tests start the built backend with a temporary database. They can also test object storage or a Docker image; see [`global-setup.ts`](backend/test/e2e/global-setup.ts) for options. Build the image with `docker build -t picsur .`.
+End-to-end tests start the built backend against a temporary database, and can also run against object storage or a Docker image built with `docker build -t picsur .`; see [`server.ts`](backend/test/e2e/helpers/server.ts) for options.
+
+Browser tests open the built frontend in Chromium and accept the same options:
+
+```sh
+pnpm --filter picsur-backend exec playwright install chromium
+
+pnpm build
+pnpm --filter picsur-backend test:browser
+```
+
+After a failure, run `pnpm --filter picsur-backend exec playwright show-report test/browser/.output/report` to see the error and a screenshot.
 
 ## API
 

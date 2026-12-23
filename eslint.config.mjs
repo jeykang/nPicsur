@@ -9,6 +9,8 @@ export default defineConfig(
     '**/dist/',
     // Angular's build cache
     'frontend/.angular/',
+    // Reports of the browser tests
+    'backend/test/browser/.output/',
     // Kept out of the build on purpose
     '**/*.exclude.*',
   ]),

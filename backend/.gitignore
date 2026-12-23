@@ -396,5 +396,6 @@ Temporary Items
 .env
 dist
 
-# Output of the end-to-end tests
+# Output of the end-to-end and browser tests
 test/e2e/.output
+test/browser/.output

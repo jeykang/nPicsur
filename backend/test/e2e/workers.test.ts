@@ -1,65 +1,58 @@
 import { Logger } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
-import type { FileType } from 'picsur-shared/dist/dto/mimes.dto';
 import type { Failable } from 'picsur-shared/dist/types/failable';
-import sharp from 'sharp';
-import { afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
+import sharp, { type Sharp } from 'sharp';
+import { afterEach, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import type {
-  SharpWorkerPool,
-  SharpWorkerProcess,
-} from '../../dist/workers/sharp.pool.js';
-import type { SharpWrapper as SharpWrapperClass } from '../../dist/workers/sharp.wrapper.js';
-import type { SharpResult } from '../../dist/workers/sharp/universal-sharp.js';
-import { makePng } from './helpers/images.js';
+  ConvertOptions,
+  ImageWorker,
+} from '../../dist/workers/image-worker.js';
+import type { ImageWorkerPool } from '../../dist/workers/image-worker.pool.js';
+import {
+  makeAnimatedGif,
+  makeAnimatedWebp,
+  makeJpeg,
+  makePng,
+} from './helpers/images.js';
 
 // The conversion workers of the compiled backend, without a server around
 // them. Loaded when the tests run, the Docker image has its backend inside the
 // container and these tests are skipped for it.
 
 let HasFailed: typeof import('picsur-shared/dist/types/failable').HasFailed;
-let SharpWrapper: typeof SharpWrapperClass;
-let PNG: FileType;
-let WEBP: FileType;
-let AVIF: FileType;
+let WorkerPath: string;
 
 // Remembers which workers conversions ran in
-interface TestPool extends SharpWorkerPool {
-  readonly used: SharpWorkerProcess[];
+interface TestPool extends ImageWorkerPool {
+  readonly used: ImageWorker[];
 }
 let TestPool: new () => TestPool;
 
-async function convert(
-  pool: SharpWorkerPool,
+function convert(
+  pool: ImageWorkerPool,
   image: Buffer,
-  options: {
+  request: {
+    from?: string;
+    to?: string;
+    options?: ConvertOptions;
     memoryLimit?: number;
     timeout?: number;
-    to?: FileType;
-    flip?: boolean;
   } = {},
-): Promise<Failable<SharpResult>> {
-  const wrapper = new SharpWrapper(
-    pool,
-    options.timeout ?? 15_000,
-    options.memoryLimit ?? 512,
+): Promise<Failable<Buffer>> {
+  return pool.convert(
+    image,
+    {
+      from: request.from ?? 'image:png',
+      to: request.to ?? 'image:webp',
+      options: request.options ?? { width: 32 },
+    },
+    { time: request.timeout ?? 15_000, memory: request.memoryLimit ?? 512 },
   );
-  const started = await wrapper.start(image, PNG, {});
-  if (HasFailed(started)) return started;
-  if (options.flip) wrapper.operation('flip');
-  else wrapper.operation('resize', { width: 32 });
-  return wrapper.finish(options.to ?? WEBP, {});
 }
 
-function exited(worker: SharpWorkerProcess): Promise<void> {
-  const child = worker.process;
-  if (child.exitCode !== null || child.signalCode !== null) {
-    return Promise.resolve();
-  }
-  return new Promise((resolve) => child.once('exit', () => resolve()));
-}
-
-function running(worker: SharpWorkerProcess): boolean {
-  return worker.process.exitCode === null && worker.process.signalCode === null;
+function exited(worker: ImageWorker): Promise<void> {
+  if (!worker.isRunning) return Promise.resolve();
+  return new Promise((resolve) => worker.process.once('exit', () => resolve()));
 }
 
 let pools: TestPool[] = [];
@@ -74,20 +67,11 @@ beforeAll(async () => {
   Logger.overrideLogger(['error']);
 
   ({ HasFailed } = await import('picsur-shared/dist/types/failable'));
-  const { ParseFileType } = await import('picsur-shared/dist/util/parse-mime');
-  const fileType = (identifier: string) => {
-    const parsed = ParseFileType(identifier);
-    if (HasFailed(parsed)) throw parsed;
-    return parsed;
-  };
-  PNG = fileType('image:png');
-  WEBP = fileType('image:webp');
-  AVIF = fileType('image:avif');
-
-  ({ SharpWrapper } = await import('../../dist/workers/sharp.wrapper.js'));
-  const { SharpWorkerPool } = await import('../../dist/workers/sharp.pool.js');
-  TestPool = class extends SharpWorkerPool {
-    public readonly used: SharpWorkerProcess[] = [];
+  ({ WorkerPath } = await import('../../dist/workers/image-worker.js'));
+  const { ImageWorkerPool } =
+    await import('../../dist/workers/image-worker.pool.js');
+  TestPool = class extends ImageWorkerPool {
+    public readonly used: ImageWorker[] = [];
 
     public override async acquire(memoryLimit: number, timeout: number) {
       const worker = await super.acquire(memoryLimit, timeout);
@@ -109,7 +93,7 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
     for (let i = 0; i < 3; i++) {
       const result = await convert(pool, image);
       if (HasFailed(result)) throw result;
-      expect(result.info.width).toBe(32);
+      expect((await sharp(result).metadata()).width).toBe(32);
     }
     expect(pool.used).toHaveLength(3);
     expect(new Set(pool.used)).toEqual(new Set([pool.used[0]]));
@@ -144,8 +128,8 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
       .toBuffer();
     const slow = await convert(pool, noise, {
       timeout: 100,
-      to: AVIF,
-      flip: true,
+      to: 'image:avif',
+      options: {},
     });
     expect(HasFailed(slow) && slow.getDebugMessage()).toContain('took longer');
     expect(pool.used[1]).toBe(pool.used[0]);
@@ -165,21 +149,14 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
         .png()
         .toBuffer();
 
-      const limited = await convert(pool, big, {
-        memoryLimit: 16,
-        to: PNG,
-        flip: true,
-      });
+      const flip = { to: 'image:png', options: { flipy: true } };
+      const limited = await convert(pool, big, { ...flip, memoryLimit: 16 });
       expect(HasFailed(limited)).toBe(true);
       await exited(pool.used[0]);
 
-      const allowed = await convert(pool, big, {
-        memoryLimit: 256,
-        to: PNG,
-        flip: true,
-      });
+      const allowed = await convert(pool, big, { ...flip, memoryLimit: 256 });
       if (HasFailed(allowed)) throw allowed;
-      expect(allowed.info.width).toBe(4000);
+      expect((await sharp(allowed).metadata()).width).toBe(4000);
     },
   );
 
@@ -195,7 +172,7 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
       // On top of what the worker already uses
       expect(soft).toBeGreaterThan(4096e6);
       expect(soft).toBeLessThan(2 * 4096e6);
-      pool.discard(worker);
+      pool.stop(worker);
     },
   );
 
@@ -210,9 +187,9 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
     if (HasFailed(kept)) throw kept;
     expect(kept).not.toBe(grown);
     pool.release(kept, 20e6);
-    expect(running(kept)).toBe(true);
+    expect(kept.isRunning).toBe(true);
     expect(await pool.acquire(512, 15_000)).toBe(kept);
-    pool.discard(kept);
+    pool.stop(kept);
   });
 
   it('only take conversions with the same memory limit', async () => {
@@ -224,14 +201,48 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
     const other = await pool.acquire(256, 15_000);
     if (HasFailed(other)) throw other;
     expect(other).not.toBe(worker);
-    pool.discard(other);
+    pool.stop(other);
   });
+
+  it('are replaced when they stop while getting an image', async () => {
+    const pool = newPool();
+    expect(HasFailed(await convert(pool, await makePng()))).toBe(false);
+
+    // More than fits in the pipe to the worker, so some of it is left to send
+    const result = convert(pool, Buffer.alloc(50_000_000));
+    pool.used[0].process.kill('SIGKILL');
+    const stopped = await result;
+    expect(HasFailed(stopped) && stopped.getDebugMessage()).toContain(
+      'signal SIGKILL',
+    );
+    expect(pool.used).toHaveLength(2);
+
+    expect(HasFailed(await convert(pool, await makePng()))).toBe(false);
+  });
+
+  it.runIf(process.platform === 'linux')(
+    'only get settings for libvips from the environment',
+    async () => {
+      vi.stubEnv('PICSUR_DB_PASSWORD', 'secret');
+      vi.stubEnv('VIPS_CONCURRENCY', '1');
+      const worker = await newPool().acquire(512, 15_000);
+      vi.unstubAllEnvs();
+      if (HasFailed(worker)) throw worker;
+
+      const { pid } = worker.process;
+      const environment = readFileSync(`/proc/${pid}/environ`, 'utf8');
+      expect(environment.split('\0').filter(Boolean).sort()).toEqual([
+        'MEMORY_LIMIT_MB=512',
+        'VIPS_CONCURRENCY=1',
+      ]);
+    },
+  );
 
   it('stop when Picsur stops', async () => {
     const pool = newPool();
     expect(HasFailed(await convert(pool, await makePng()))).toBe(false);
     const idle = pool.used[0];
-    expect(running(idle)).toBe(true);
+    expect(idle.isRunning).toBe(true);
 
     pool.onApplicationShutdown();
     await exited(idle);
@@ -240,8 +251,133 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
     // And on their own when Picsur is gone without stopping them
     const orphan = await newPool().acquire(512, 15_000);
     if (HasFailed(orphan)) throw orphan;
-    orphan.process.disconnect();
+    orphan.process.stdin?.end();
     await exited(orphan);
     expect(orphan.process.exitCode).toBe(0);
+  });
+
+  // Workers do the same with an image as sharp, which Picsur used before. The
+  // files can only be the same when both use the same libvips, and not one that
+  // is installed on the system.
+  it('convert images like sharp', async ({ skip }) => {
+    if (!readFileSync(WorkerPath).includes('sharp-libvips')) skip();
+    const pool = newPool();
+    const [png, jpeg] = [await makePng(300, 200), await makeJpeg(1200, 900)];
+    const gif = makeAnimatedGif(3, 60, 40);
+    const webp = await makeAnimatedWebp();
+    // Both sideways and with another way to store colours
+    const photo = await sharp(jpeg)
+      .withIccProfile('p3')
+      .withExif({ IFD0: { Orientation: '6' } })
+      .jpeg()
+      .toBuffer();
+    const cmyk = await sharp(jpeg).toColourspace('cmyk').jpeg().toBuffer();
+    const deep = await sharp(png).toColourspace('rgb16').png().toBuffer();
+    // With an alpha channel, like the PNG they are made from
+    const grey = await sharp(png).toColourspace('b-w').png().toBuffer();
+    const frames = await sharp(await sharp(png).raw().toBuffer(), {
+      animated: true,
+      raw: { width: 300, height: 200, channels: 4, pageHeight: 100 },
+    })
+      .webp({ lossless: true })
+      .toBuffer();
+
+    const cubic = { kernel: 'cubic', fit: 'fill' } as const;
+    const cases: [Buffer, string, string, ConvertOptions, Sharp][] = [
+      [png, 'image:png', 'image:png', {}, sharp(png).png()],
+      [
+        png,
+        'image:png',
+        'image:webp',
+        { width: 100, height: 100, quality: 50 },
+        sharp(png).resize(100, 100, cubic).webp({ quality: 50 }),
+      ],
+      [
+        jpeg,
+        'image:jpeg',
+        'image:jpeg',
+        { width: 240 },
+        sharp(jpeg).resize(240, null, { kernel: 'cubic' }).jpeg(),
+      ],
+      [
+        photo,
+        'image:jpeg',
+        'image:webp',
+        { height: 500, greyscale: true },
+        sharp(photo)
+          .autoOrient()
+          .resize(null, 500, { kernel: 'cubic' })
+          .greyscale()
+          .webp(),
+      ],
+      [
+        photo,
+        'image:jpeg',
+        'image:tiff',
+        { rotate: 90, flipx: true },
+        sharp(await sharp(photo).autoOrient().png().toBuffer())
+          .flop()
+          .rotate(90)
+          .tiff(),
+      ],
+      [cmyk, 'image:jpeg', 'image:png', {}, sharp(cmyk).png()],
+      [
+        deep,
+        'image:png',
+        'image:avif',
+        { noalpha: true, negative: true },
+        sharp(deep).removeAlpha().negate({ alpha: false }).avif(),
+      ],
+      [
+        png,
+        'image:png',
+        'image:webp',
+        { width: 100, negative: true },
+        sharp(png)
+          .resize(100, null, { kernel: 'cubic' })
+          .negate({ alpha: false })
+          .webp(),
+      ],
+      [
+        grey,
+        'image:png',
+        'image:jpeg',
+        { negative: true },
+        sharp(grey).negate({ alpha: false }).jpeg(),
+      ],
+      [
+        frames,
+        'anim:webp',
+        'anim:webp',
+        { negative: true },
+        sharp(frames, { animated: true }).negate({ alpha: false }).webp(),
+      ],
+      [
+        gif,
+        'anim:gif',
+        'anim:webp',
+        { width: 30 },
+        sharp(gif, { animated: true })
+          .resize(30, null, { kernel: 'cubic' })
+          .webp(),
+      ],
+      [
+        webp,
+        'anim:webp',
+        'anim:gif',
+        { negative: true },
+        sharp(webp, { animated: true })
+          .negate({ alpha: false })
+          .gif({ effort: 4 }),
+      ],
+    ];
+    for (const [image, from, to, options, expected] of cases) {
+      const result = await convert(pool, image, { from, to, options });
+      if (HasFailed(result)) throw result;
+      expect(
+        result.equals(await expected.toBuffer()),
+        `${from} to ${to} with ${JSON.stringify(options)}`,
+      ).toBe(true);
+    }
   });
 });

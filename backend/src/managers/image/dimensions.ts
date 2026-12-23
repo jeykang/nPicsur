@@ -1,5 +1,5 @@
-import { IsQOI } from '../../workers/codecs/qoi.js';
 import { ExifOrientation, OrientationSwapsSides } from './exif.js';
+import { IsQOI } from './qoi.js';
 
 export interface Dimensions {
   width: number;

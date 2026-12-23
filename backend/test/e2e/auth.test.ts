@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, inject, it } from 'vitest';
 import {
   Client,
   createUser,
   expectFailure,
   expectSuccess,
 } from './helpers/client.js';
+import { makePng } from './helpers/images.js';
 
 describe('authentication', () => {
   it('logs in the admin user', async () => {
@@ -69,6 +70,30 @@ describe('authentication', () => {
     client.jwt = 'not.a.jwt';
     const perms = expectSuccess(await client.get('/api/user/me/permissions'));
     expect(perms.permissions).not.toContain('image-upload');
+  });
+
+  it('falls back to guest for the token of a deleted user', async () => {
+    const admin = await Client.admin();
+    const { client, id } = await createUser(admin);
+    const image = await admin.uploadOk(await makePng());
+    expectSuccess(await admin.post('/api/user/delete', { id }));
+
+    const guest = expectSuccess(
+      await Client.guest().get('/api/user/me/permissions'),
+    );
+    expect(expectSuccess(await client.get('/api/user/me/permissions'))).toEqual(
+      guest,
+    );
+    // Guests may not, which tells the frontend to forget the token
+    expectFailure(await client.get('/api/user/me'), 403, 'permission');
+
+    expectSuccess(await client.get('/api/info'));
+    expect((await client.get(`/i/${image.id}.png`)).status).toBe(200);
+    // Browsers send the old token along when logging in again
+    await client.login('admin', inject('adminPassword'));
+    expect(expectSuccess(await client.get('/api/user/me')).user.username).toBe(
+      'admin',
+    );
   });
 
   it('keeps working with the refreshed token from /me', async () => {

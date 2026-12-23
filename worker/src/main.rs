@@ -17,6 +17,13 @@ use std::{env, io, thread};
 use system::MemoryLimit;
 use vips::Buffer;
 
+// The Rust that rustup installs for Alpine does this unless told otherwise. The
+// process would have two C libraries, this one and that of libvips, and crash.
+#[cfg(target_feature = "crt-static")]
+compile_error!(
+    "Set RUSTFLAGS=\"-C target-feature=-crt-static\" to use the C library of the system"
+);
+
 type Error = Box<dyn std::error::Error>;
 type Result<T> = std::result::Result<T, Error>;
 

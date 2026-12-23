@@ -49,6 +49,13 @@ interface StoredRow {
   storage_key: string | null;
 }
 
+// Database row for a converted version, excluding data stored elsewhere
+export interface DerivativeRow extends StoredRow {
+  image_id: string;
+  key: string;
+  last_read: Date;
+}
+
 // Where a row's data is outside the database
 interface StoredLocation {
   storage: string | null;
@@ -196,11 +203,13 @@ export class ImageFileDBService {
     imageId: string,
     key: string,
   ): AsyncFailable<StoredImage | null> {
-    let derivative: (StoredRow & { last_read: Date }) | null;
+    let derivative: DerivativeRow | null;
     try {
       derivative = await this.imageDerivativeRepo.findOne({
         where: { image_id: imageId, key },
         select: {
+          image_id: true,
+          key: true,
           filetype: true,
           data: true,
           storage: true,
@@ -212,6 +221,14 @@ export class ImageFileDBService {
       return Fail(FT.Database, e);
     }
     if (!derivative) return null;
+    return this.loadDerivative(derivative);
+  }
+
+  // Returns null when its data is gone
+  public async loadDerivative(
+    derivative: DerivativeRow,
+  ): AsyncFailable<StoredImage | null> {
+    const { image_id, key } = derivative;
 
     // Keep track of when it was last read, but not of every view, so those do
     // not all have to write to the database. Only the timestamp is written,
@@ -223,7 +240,7 @@ export class ImageFileDBService {
     ) {
       try {
         await this.imageDerivativeRepo.update(
-          { image_id: imageId, key },
+          { image_id, key },
           { last_read: new Date() },
         );
       } catch (e) {
@@ -245,7 +262,7 @@ export class ImageFileDBService {
       // so it gets generated again.
       if (loaded.getType() === FT.NotFound) {
         await this.imageDerivativeRepo
-          .delete({ image_id: imageId, key })
+          .delete({ image_id, key })
           .catch(() => undefined);
         return null;
       }

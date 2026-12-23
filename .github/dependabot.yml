@@ -45,6 +45,15 @@ updates:
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
 
+  # The image worker
+  - package-ecosystem: cargo
+    directory: /worker
+    schedule:
+      interval: weekly
+    groups:
+      crates:
+        patterns: ['*']
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

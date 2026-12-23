@@ -16,6 +16,7 @@ import {
   IsFailure,
   ThrowIfFailed,
 } from 'picsur-shared/dist/types/failable';
+import type { ImageView } from '../../collections/image-db/image-db.service.js';
 import { UserDbService } from '../../collections/user-db/user-db.service.js';
 import { ImageFullIdParam } from '../../decorators/image-id/image-full-id.decorator.js';
 import { ImageIdParam } from '../../decorators/image-id/image-id.decorator.js';
@@ -25,7 +26,7 @@ import { ImageManagerService } from '../../managers/image/image-manager.service.
 import type { ImageFullId } from '../../models/constants/image-full-id.const.js';
 import { Permission } from '../../models/constants/permissions.const.js';
 import { BrandMessageType, GetBrandMessage } from '../../util/branding.js';
-import { IsNotModified } from '../../util/not-modified.js';
+import { HasCopy, IsNotModified } from '../../util/not-modified.js';
 import { StreamReady } from '../../util/stream-ready.js';
 
 interface Validators {
@@ -80,8 +81,20 @@ export class ImageController {
     @Req() req: FastifyRequest,
   ): Promise<Buffer | Readable | undefined> {
     try {
+      // Clients with a copy usually keep it, so skip reading the converted
+      // version unless their copy turns out to be stale
+      const view =
+        fullid.variant === ImageEntryVariant.ORIGINAL || HasCopy(req.headers)
+          ? undefined
+          : ThrowIfFailed(
+              await this.imagesService.findView(
+                fullid.id,
+                fullid.filetype,
+                params,
+              ),
+            );
       const validators = ThrowIfFailed(
-        await this.getValidators(fullid, params),
+        await this.getValidators(fullid, params, view?.image),
       );
       if (
         IsNotModified(req.headers, validators.etag, validators.lastModified)
@@ -99,6 +112,7 @@ export class ImageController {
               fullid.filetype,
               params,
               req.ip,
+              view,
             ),
       );
 
@@ -151,8 +165,10 @@ export class ImageController {
   private async getValidators(
     fullid: ImageFullId,
     params: ImageRequestParams,
+    // The image, when it was found before
+    found?: ImageView['image'],
   ): AsyncFailable<Validators> {
-    const image = await this.imagesService.findOne(fullid.id);
+    const image = found ?? (await this.imagesService.findOne(fullid.id));
     if (HasFailed(image)) return image;
 
     const common = {

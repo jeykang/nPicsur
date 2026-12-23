@@ -15,7 +15,6 @@ import { JwtStrategy } from './guards/jwt.strategy.js';
 import { LocalAuthGuard } from './guards/local-auth.guard.js';
 import { LocalAuthStrategy } from './guards/local-auth.strategy.js';
 import { MainAuthGuard } from './guards/main.guard.js';
-import { GuestService } from './guest.service.js';
 import { OidcService } from './oidc.service.js';
 
 @Module({
@@ -31,7 +30,6 @@ import { OidcService } from './oidc.service.js';
   ],
   providers: [
     AuthManagerService,
-    GuestService,
     JwtSecretProvider,
     LocalAuthStrategy,
     JwtStrategy,

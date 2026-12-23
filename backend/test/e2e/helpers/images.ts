@@ -29,6 +29,16 @@ export async function makeJpeg(width = 64, height = 48): Promise<Buffer> {
     .toBuffer();
 }
 
+// A PNG of 16 by 16 pixels, each [red, green, blue, alpha] or [grey, alpha]
+export async function makeSolidPng(pixel: number[]): Promise<Buffer> {
+  const channels = pixel.length === 2 ? 2 : 4;
+  const pixels = Buffer.alloc(16 * 16 * channels, Buffer.from(pixel));
+  return sharp(pixels, { raw: { width: 16, height: 16, channels } })
+    .toColourspace(channels === 2 ? 'b-w' : 'srgb')
+    .png()
+    .toBuffer();
+}
+
 export async function convertTo(
   image: Buffer,
   format: 'webp' | 'gif' | 'tiff' | 'avif',
@@ -132,6 +142,24 @@ export async function makeAnimatedWebp(
     },
   })
     .webp({ lossless: true, delay: [100, 200, 300], loop: 0 })
+    .toBuffer();
+}
+
+// The same as an animated WebP, with a frame for each [red, green, blue, alpha]
+export async function makeSolidWebp(pixels: number[][]): Promise<Buffer> {
+  const frames = pixels.map((pixel) =>
+    Buffer.alloc(16 * 16 * 4, Buffer.from(pixel)),
+  );
+  return sharp(Buffer.concat(frames), {
+    animated: true,
+    raw: {
+      width: 16,
+      height: 16 * frames.length,
+      channels: 4,
+      pageHeight: 16,
+    },
+  })
+    .webp({ lossless: true })
     .toBuffer();
 }
 

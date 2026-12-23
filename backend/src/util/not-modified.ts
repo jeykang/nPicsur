@@ -3,6 +3,14 @@ import type { IncomingHttpHeaders } from 'node:http';
 // Entity tags in If-None-Match, which may contain commas themselves
 const EntityTag = /(?:W\/)?"[^"]*"/g;
 
+// Whether a client already has a copy, and asks if it is still the current one
+export function HasCopy(headers: IncomingHttpHeaders): boolean {
+  return (
+    headers['if-none-match'] !== undefined ||
+    headers['if-modified-since'] !== undefined
+  );
+}
+
 // Whether the copy a client already has is still the current one, so it can
 // be answered with 304 Not Modified (RFC 9110, section 13.2.2). Only for
 // representations that exist.

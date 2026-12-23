@@ -9,6 +9,7 @@ import {
   HasFailed,
   HasSuccess,
   IsFailure,
+  Open,
 } from 'picsur-shared/dist/types/failable';
 import { FindResult } from 'picsur-shared/dist/types/find-result';
 import { generateRandomString } from 'picsur-shared/dist/util/random';
@@ -26,11 +27,21 @@ import {
   LockedLoginUsersList,
   UndeletableUsersList,
 } from '../../models/constants/special-users.const.js';
+import {
+  SessionUser,
+  toSessionUser,
+} from '../../models/transformers/user.transformer.js';
 import { GetCols } from '../../util/collection.js';
 import { IsUniqueViolation } from '../../util/unique-violation.js';
 import { ImageDBService } from '../image-db/image-db.service.js';
 import { ImageFileDBService } from '../image-db/image-file-db.service.js';
 import { RoleDbService } from '../role-db/role-db.service.js';
+
+// Who makes a request, and what they may do
+export interface Requester {
+  user: SessionUser;
+  permissions: Permissions;
+}
 
 @Injectable()
 export class UserDbService {
@@ -186,10 +197,7 @@ export class UserDbService {
   }
 
   public async getPermissions(uuid: string): AsyncFailable<Permissions> {
-    const userToModify = await this.findOne(uuid);
-    if (HasFailed(userToModify)) return userToModify;
-
-    return await this.rolesService.getPermissions(userToModify.roles);
+    return Open(await this.findRequester(uuid), 'permissions');
   }
 
   public async updatePassword(
@@ -293,6 +301,60 @@ export class UserDbService {
     // Issue the session for the same credential snapshot we verified.
     delete user.hashed_password;
     return user;
+  }
+
+  // Who makes a request
+
+  public async findRequester(uuid: string): AsyncFailable<Requester> {
+    return this.queryRequester('u.id = $1', uuid);
+  }
+
+  public async findRequesterByApiKey(
+    keyHash: string,
+  ): AsyncFailable<Requester> {
+    return this.queryRequester(
+      'u.id = (SELECT k."userId" FROM e_api_key_backend k WHERE k.key_hash = $1)',
+      keyHash,
+    );
+  }
+
+  public async findGuestRequester(): AsyncFailable<Requester> {
+    return this.queryRequester('u.username = $1', 'guest');
+  }
+
+  // Every image or API request starts with this lookup, so it is a single
+  // query, in plain SQL because TypeORM uses two to three times the processor
+  // time for it.
+  //
+  // The result is not cached because revoked access must stop at once, even
+  // when another process revokes it. Other servers and the command line use the
+  // same database, and do not tell this process what they change. As every
+  // request asks the database, changes to users and roles apply to the next
+  // one, wherever they are made. A cache would need LISTEN/NOTIFY to notice
+  // them right away, and would miss any made while that connection was down.
+  private async queryRequester(
+    condition: string,
+    value: string,
+  ): AsyncFailable<Requester> {
+    let found: (EUserBackend & { permissions: Permissions }) | undefined;
+    try {
+      [found] = await this.usersRepository.query(
+        `SELECT u.id, u.username, u.roles, u.tokens_valid_after,
+                ARRAY(SELECT unnest(r.permissions)
+                        FROM e_role_backend r
+                       WHERE r.name = ANY(u.roles)
+                       ORDER BY r.name) AS permissions
+           FROM e_user_backend u
+          WHERE ${condition}`,
+        [value],
+      );
+    } catch (e) {
+      return Fail(FT.Database, e);
+    }
+    if (!found) return Fail(FT.NotFound, 'User not found');
+
+    const { permissions, ...user } = found;
+    return { user: toSessionUser(user), permissions: makeUnique(permissions) };
   }
 
   // Listing

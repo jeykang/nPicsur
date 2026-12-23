@@ -1,6 +1,7 @@
 node_modules
 dist
 .angular
+target
 .yarn
 pnpm-lock.yaml
 # Reports of the browser tests

@@ -26,7 +26,25 @@ import { EImageFileBackend } from '../../database/entities/images/image-file.ent
 import { EImageBackend } from '../../database/entities/images/image.entity.js';
 import { EUserBackend } from '../../database/entities/users/user.entity.js';
 import { OwnedBy } from '../../util/collection.js';
-import { ImageFileDBService, UploadFile } from './image-file-db.service.js';
+import {
+  DerivativeRow,
+  ImageFileDBService,
+  UploadFile,
+} from './image-file-db.service.js';
+
+// What it takes to show an image in some format
+export interface ImageView {
+  image: Pick<EImageBackend, 'id' | 'created'>;
+  // The file type of its master, null when that is missing
+  master: string | null;
+  // The converted version that was asked for, null when there is none yet
+  derivative: DerivativeRow | null;
+}
+
+// The same as one row. Without a converted version, its columns are null.
+type ImageViewRow = ImageView['image'] &
+  Pick<ImageView, 'master'> &
+  (DerivativeRow | { key: null });
 
 // Deleting an image deletes its rows first, and only then the data in object
 // storage (if any). A failure halfway leaves unused objects behind, instead
@@ -110,6 +128,38 @@ export class ImageDBService {
     } catch (e) {
       return Fail(FT.Database, e);
     }
+  }
+
+  // Finds an image, the file type it is stored in, and its converted version
+  // for this key, which is all that viewing a converted image needs. It is a
+  // single query, in plain SQL because TypeORM uses about twice the processor
+  // time for it.
+  public async findView(id: string, key: string): AsyncFailable<ImageView> {
+    let found: ImageViewRow | undefined;
+    try {
+      [found] = await this.imageRepo.query(
+        `SELECT i.id, i.created, m.filetype AS master,
+                d.image_id, d.key, d.filetype, d.data,
+                d.storage, d.storage_key, d.last_read
+           FROM e_image_backend i
+           LEFT JOIN e_image_file_backend m
+             ON m.image_id = i.id AND m.variant = $3
+           LEFT JOIN e_image_derivative_backend d
+             ON d.image_id = i.id AND d.key = $2
+          WHERE i.id = $1 AND (i.expires_at IS NULL OR i.expires_at > $4)`,
+        [id, key, ImageEntryVariant.MASTER, new Date()],
+      );
+    } catch (e) {
+      return Fail(FT.Database, e);
+    }
+    if (!found) return Fail(FT.NotFound, 'Image not found');
+
+    const { id: imageId, created, master, ...derivative } = found;
+    return {
+      image: { id: imageId, created },
+      master,
+      derivative: derivative.key === null ? null : derivative,
+    };
   }
 
   public async findMany(

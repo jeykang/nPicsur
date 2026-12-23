@@ -24,7 +24,10 @@ import {
 } from 'picsur-shared/dist/types/failable';
 import { FindResult } from 'picsur-shared/dist/types/find-result';
 import { ParseFileType } from 'picsur-shared/dist/util/parse-mime';
-import { ImageDBService } from '../../collections/image-db/image-db.service.js';
+import {
+  ImageDBService,
+  ImageView,
+} from '../../collections/image-db/image-db.service.js';
 import {
   ImageFileDBService,
   ReadImageData,
@@ -41,9 +44,9 @@ import { ConversionLimiterService } from './conversion-limiter.service.js';
 import { MasterDimensions } from './dimensions.js';
 import { ImageConverterService } from './image-converter.service.js';
 import { ImageProcessorService } from './image-processor.service.js';
-import { IsICO } from '../../workers/codecs/ico.js';
-import { IsQOI } from '../../workers/codecs/qoi.js';
-import { IsTGA } from '../../workers/codecs/tga.js';
+import { IsICO } from './ico.js';
+import { IsQOI } from './qoi.js';
+import { IsTGA } from './tga.js';
 import { IsAnimatedWebP } from './webp.js';
 
 // Images can be resized to at most this many pixels, or their own size when
@@ -67,6 +70,18 @@ export class ImageManagerService {
 
   public async findOne(id: string): AsyncFailable<EImageBackend> {
     return await this.imagesService.findOne(id, undefined);
+  }
+
+  // Finds an image together with what getConverted needs to know about it
+  public async findView(
+    id: string,
+    fileType: string,
+    options: ImageRequestParams,
+  ): AsyncFailable<ImageView> {
+    return await this.imagesService.findView(
+      id,
+      this.getConvertKey(fileType, options),
+    );
   }
 
   public async findMany(
@@ -219,12 +234,14 @@ export class ImageManagerService {
     return seconds === 0 ? null : new Date(Date.now() + seconds * 1000);
   }
 
-  // Client identifies who asked for it, for rate limiting
+  // Client identifies who asked for it, for rate limiting. Passing view skips
+  // looking up what findView already found.
   public async getConverted(
     imageId: string,
     fileType: string,
     options: ImageRequestParams,
     client: string,
+    view?: ImageView,
   ): AsyncFailable<StoredImage> {
     const targetFileType = ParseFileType(fileType);
     if (HasFailed(targetFileType)) return targetFileType;
@@ -238,9 +255,17 @@ export class ImageManagerService {
     // Nothing to convert, serve the master as it is. Nobody has to wait for
     // others who want the same then.
     if (Object.keys(effectiveOptions).length === 0) {
-      const isStoredAs = await this.isStoredAs(imageId, targetFileType);
+      const isStoredAs = await this.isStoredAs(imageId, targetFileType, view);
       if (HasFailed(isStoredAs)) return isStoredAs;
       if (isStoredAs) return this.getMaster(imageId);
+    }
+
+    // The key is another one when editing was turned on or off in the meantime
+    if (view?.derivative?.key === converted_key) {
+      const found = await this.imageFilesService.loadDerivative(
+        view.derivative,
+      );
+      if (found !== null) return found;
     }
 
     return MutexFallBack(
@@ -309,10 +334,15 @@ export class ImageManagerService {
   private async isStoredAs(
     imageId: string,
     fileType: FileType,
+    view?: ImageView,
   ): AsyncFailable<boolean> {
-    const stored = await this.getFileMimes(imageId);
-    if (HasFailed(stored)) return stored;
-    const master = ParseFileType(stored[ImageEntryVariant.MASTER]);
+    let stored = view?.master;
+    if (!stored) {
+      const mimes = await this.getFileMimes(imageId);
+      if (HasFailed(mimes)) return mimes;
+      stored = mimes[ImageEntryVariant.MASTER];
+    }
+    const master = ParseFileType(stored);
     return (
       !HasFailed(master) &&
       FileType2Ext(master.identifier) === FileType2Ext(fileType.identifier)

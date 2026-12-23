@@ -20,7 +20,7 @@ nPicsur is a self-hosted image sharing service. It’s a maintained fork of [Pic
 - Select, drop, or paste one or more images. Guest uploads are disabled by default. [Administrators can enable them](#how-do-i-allow-users-to-register-their-own-accounts).
 - Share short links, copy embed code, or group images into albums. Choose which images appear in the gallery.
 - Search **My images** by name and filter by stored format, album, or upload date. Select several images to manage their albums or delete them together.
-- Resize, rotate, flip, remove transparency, invert colors, or convert to grayscale by editing the image URL.
+- Resize, rotate, flip, remove transparency, invert colors, or convert to grayscale by [editing the image URL](#how-do-i-customize-an-image).
 - [Save the original file](#how-do-i-keep-original-files) alongside the processed image, set an expiry time, or delete an upload with a secret link.
 - Upload from ShareX or the [API](#api) with an API key.
 - Choose a light or dark theme or follow your system setting.
@@ -407,39 +407,53 @@ Postgres 14 [reaches end of support](https://www.postgresql.org/support/versioni
 
 ## FAQ
 
+### What happens when I upload several images?
+
+Choose, drop, or paste the files together. Picsur uploads them one at a time. If the server rate-limits the batch, Picsur waits 15 seconds before retrying the same file. When the batch finishes, the results show a link for each successful upload and an error beside each failed file.
+
+If you navigate to another page within Picsur, the uploads continue and a notification shows the result. Keep the browser tab open. A single upload opens the image page automatically if you stay on the upload screen.
+
 ### How do I allow users to register their own accounts?
 
-Registration is disabled by default to prevent unintended public uploads.
+Password registration is disabled by default. With **Password login** enabled, go to Settings → Roles, edit the `guest` role, and grant **Register**. The login page will show a **Register** button. New users can upload images by default.
 
-Under Settings → Roles, edit the guest role and grant **Register**. The login page will then show a registration button.
+Usernames must be 4–32 letters (A–Z, a–z) or digits. New accounts cannot reuse an existing name with different capitalization. New passwords must be at least 4 characters and at most 72 UTF-8 bytes. A character can take more than one byte. Longer existing passwords still work, but only the first 72 bytes count.
 
-### How do I show images in the gallery, or close it?
+To allow uploads without an account, grant **Upload images** to `guest`. All anonymous visitors share that account. Granting **Manage own images and albums** to guests would let them manage each other’s uploads.
 
-Edit an image and enable **Show in the public gallery**. Anyone with the **View the gallery** permission can find it there, including guests by default. Other images are accessible through their links.
+### Who can see my images and albums?
 
-To restrict the gallery, remove **View the gallery** from the guest role under Settings → Roles. Remove it from the user role too to restrict access to admins and any custom roles that still have the permission.
+By default, anyone with the link can view an image or album. The **View images and albums** permission controls access. Images stay out of the gallery until you edit them and enable **Show in the public gallery**. An unlisted image can still appear in a shared album.
+
+To restrict gallery browsing, go to Settings → Roles and remove **View the gallery** from the `guest` role. Remove it from `user` too if you want to limit browsing to admins and custom roles that have the permission. This leaves direct links available to anyone with **View images and albums**.
 
 ### How do I make images expire by themselves?
 
-Set **New images expire after** under Settings → Preferences. It applies to future uploads; you can change each image’s expiry later. Set a separate expiry when exporting a ShareX config, or use `/api/image/upload?expires_after=<seconds>` for API uploads. Use `0` for no expiry.
+Set **New images expire after** under Settings → Preferences. It applies to future uploads, including ShareX and API uploads that omit an expiry. To change an existing image, open **Edit image**. If you choose a new duration, the countdown starts when you save. Leave the expiry blank to keep the current deadline.
 
-**Guest uploads expire after**, under Settings → Server, sets the maximum lifetime for anonymous uploads.
+For a specific ShareX configuration, choose an expiry when exporting it. For API uploads, use `POST /api/image/upload?expires_after=<seconds>`. Use a whole number of seconds up to 315360000 (3,650 days), or `0` for no expiry. **Guest uploads expire after** under Settings → Server caps the lifetime of anonymous uploads, even if the upload requests no expiry.
+
+### How do I customize an image?
+
+Open the image menu and choose **Customize image**. Copy the generated URL to share a different size or format without changing the stored image.
+
+For example, `/i/<id>.webp?width=800&shrinkonly=yes` returns a WebP image up to 800 pixels wide. Set just the width or height to keep the aspect ratio. Setting both can stretch the image. If the server disables URL editing, Picsur ignores the edit options and still converts the format.
+
+Picsur caches up to 50 converted versions per image. Creating another version evicts the least recently used one. The next request for an evicted version recreates it.
 
 ### How do I keep original files?
 
-Picsur strips metadata from uploads and converts some formats. It does not keep a separate copy of the original file by default.
+By default, Picsur processes uploads and discards the original file. Enable **Keep original file** under Settings → Preferences to save an extra, unmodified copy of each future upload.
 
-Enable **Keep original file** under Settings → Preferences to preserve future uploads exactly as submitted. The setting saves immediately.
-
-Original files retain EXIF metadata, including location data. Check for sensitive information before sharing them.
+**Anyone who can view the image can also download a saved original**, including its EXIF data and any recorded location. Choose **Original** in the image format menu or use `/i/<id>` without an extension. Turning off the preference leaves previously saved originals in place.
 
 ### What is QOI?
 
-[QOI](https://qoiformat.org/) is a lossless image format designed for fast encoding and decoding. Picsur stores uploads such as TIFF, HEIC, and TGA as QOI. JPEG, PNG, APNG, WebP, and GIF keep their original format, with metadata removed.
+[QOI](https://qoiformat.org/) is a lossless image format designed for fast encoding and decoding. Picsur normally keeps JPEG, PNG, APNG, WebP, and GIF uploads in their existing format while removing metadata such as camera details and location. Color profiles and JPEG orientation can remain. When Picsur needs to re-encode an upload, it stores still images (including TIFF, HEIC, and TGA) as QOI and animations as lossless WebP.
 
-### I get "Copying to clipboard failed"
+### Why can’t I copy a link?
 
-Clipboard access requires HTTPS or localhost. Configure HTTPS for your instance.
+Open Picsur over HTTPS or on localhost and check that your browser allows clipboard access. You can also select the URL in the field and copy it manually.
 
 ## Development
 

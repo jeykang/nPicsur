@@ -13,6 +13,7 @@ import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { LoginConfigService } from '../../../config/early/login.config.service.js';
 import { Permission } from '../../../models/constants/permissions.const.js';
 import { toSessionUser } from '../../../models/transformers/user.transformer.js';
+import { HasNul } from '../../../util/has-nul.js';
 
 @Injectable()
 export class LocalAuthStrategy extends PassportStrategy(Strategy, 'local') {
@@ -23,12 +24,22 @@ export class LocalAuthStrategy extends PassportStrategy(Strategy, 'local') {
     super();
   }
 
-  async validate(username: string, password: string): AsyncFailable<EUser> {
+  async validate(username: unknown, password: unknown): AsyncFailable<EUser> {
     if (!this.loginConfig.password) {
       throw Fail(
         FT.Permission,
         'Logging in with a password is turned off on this server',
       );
+    }
+
+    // Nothing has checked the body yet. The rules for new passwords do not
+    // matter here, the one of the admin can be shorter for example.
+    if (
+      typeof username !== 'string' ||
+      typeof password !== 'string' ||
+      HasNul(username)
+    ) {
+      throw Fail(FT.UsrValidation, 'Invalid data');
     }
 
     const start = Date.now();

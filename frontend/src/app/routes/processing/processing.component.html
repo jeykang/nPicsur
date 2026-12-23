@@ -1,6 +1,29 @@
 <div class="content-border">
   <div class="centered">
-    <h1>Processing</h1>
-    <mat-spinner></mat-spinner>
+    @if (results.length < total) {
+      <h1>Processing</h1>
+      @if (total > 1) {
+        <p>
+          Image {{ results.length + 1 }} of {{ total }}
+          @if (waiting) {
+            <br />Waiting, the server only takes so many per minute
+          }
+        </p>
+      }
+      <mat-spinner></mat-spinner>
+    } @else {
+      <h1>{{ summary }}</h1>
+      <ul class="results">
+        @for (result of results; track $index) {
+          <li>
+            @if (result.route) {
+              <a [routerLink]="result.route">{{ result.name }}</a>
+            } @else {
+              {{ result.name }}: {{ result.error }}
+            }
+          </li>
+        }
+      </ul>
+    }
   </div>
 </div>

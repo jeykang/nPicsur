@@ -30,9 +30,21 @@ export class InfoService {
     private readonly api: ApiService,
     private readonly infoStorage: InfoStorageService,
   ) {
-    this.updateInfo().catch((e) => this.logger.warn(e));
     this.infoSubject = new BehaviorSubject<ServerInfo>(
       this.infoStorage?.get() ?? new ServerInfo(),
+    );
+    this.init().catch(this.logger.error);
+  }
+
+  // Parts of the site wait for this, so it is retried until it works
+  private async init(retryDelay = 1000) {
+    const info = await this.updateInfo();
+    if (!HasFailed(info)) return;
+
+    this.logger.warn(info.getReason());
+    window.setTimeout(
+      () => this.init(Math.min(retryDelay * 2, 30000)).catch(this.logger.error),
+      retryDelay,
     );
   }
 

@@ -3,5 +3,7 @@ dist
 .angular
 .yarn
 pnpm-lock.yaml
+# Reports of the browser tests
+backend/test/browser/.output
 # Formatted by hand, the shell plugin rewrites heredocs
 Dockerfile

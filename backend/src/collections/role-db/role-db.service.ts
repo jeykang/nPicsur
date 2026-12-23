@@ -17,6 +17,7 @@ import {
   RolePermissionsLocks,
   UndeletableRolesList,
 } from '../../models/constants/roles.const.js';
+import { IsUniqueViolation } from '../../util/unique-violation.js';
 
 @Injectable()
 export class RoleDbService {
@@ -41,6 +42,7 @@ export class RoleDbService {
     try {
       return await this.rolesRepository.save(role, { reload: true });
     } catch (e) {
+      if (IsUniqueViolation(e)) return Fail(FT.Conflict, 'Role already exists');
       return Fail(FT.Database, e);
     }
   }
@@ -167,6 +169,18 @@ export class RoleDbService {
     } catch (e) {
       return Fail(FT.Database, e);
     }
+  }
+
+  // Fails when one of these roles does not exist
+  public async assertExist(names: string[]): AsyncFailable<true> {
+    if (names.length === 0) return true;
+    const found = await this.findMany(names);
+    if (HasFailed(found)) return found;
+
+    const known = new Set(found.map((role) => role.name));
+    const unknown = names.filter((name) => !known.has(name));
+    if (unknown.length === 0) return true;
+    return Fail(FT.UsrValidation, `Unknown roles: ${unknown.join(', ')}`);
   }
 
   public async findAll(): AsyncFailable<ERoleBackend[]> {

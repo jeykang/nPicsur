@@ -1,6 +1,9 @@
 import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { EImage } from 'picsur-shared/dist/entities/image.entity';
+import {
+  EImage,
+  MaxFileNameLength,
+} from 'picsur-shared/dist/entities/image.entity';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
 import { ImageService } from '../../../services/api/image.service';
 import { Logger } from '../../../services/logger/logger.service';
@@ -38,7 +41,9 @@ export class EditDialogComponent {
   private readonly logger = new Logger(EditDialogComponent.name);
 
   public readonly ExpiryOptions = ExpiryOptions;
+  public readonly MaxFileNameLength = MaxFileNameLength;
 
+  public fileName: string;
   public expiresAfter?: number = undefined;
   public listed = false;
   public image: EImage;
@@ -54,6 +59,7 @@ export class EditDialogComponent {
     }
 
     this.image = data.image;
+    this.fileName = data.image.file_name;
     this.listed = data.image.listed;
   }
 
@@ -63,7 +69,9 @@ export class EditDialogComponent {
 
   async save() {
     const result = await this.imageService.UpdateImage(this.image.id, {
-      file_name: this.image.file_name,
+      // There used to be longer names, those can stay
+      file_name:
+        this.fileName === this.image.file_name ? undefined : this.fileName,
       expires_at: this.getExpiresDate(),
       listed: this.listed,
     });

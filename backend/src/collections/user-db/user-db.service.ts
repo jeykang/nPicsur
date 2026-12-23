@@ -13,7 +13,7 @@ import {
 import { FindResult } from 'picsur-shared/dist/types/find-result';
 import { generateRandomString } from 'picsur-shared/dist/util/random';
 import { makeUnique } from 'picsur-shared/dist/util/unique';
-import { Repository } from 'typeorm';
+import { Raw, Repository } from 'typeorm';
 import { GetServerSettingNumber } from '../../config/server-settings.js';
 import { EUserBackend } from '../../database/entities/users/user.entity.js';
 import { Permissions } from '../../models/constants/permissions.const.js';
@@ -27,6 +27,7 @@ import {
   UndeletableUsersList,
 } from '../../models/constants/special-users.const.js';
 import { GetCols } from '../../util/collection.js';
+import { IsUniqueViolation } from '../../util/unique-violation.js';
 import { ImageDBService } from '../image-db/image-db.service.js';
 import { ImageFileDBService } from '../image-db/image-file-db.service.js';
 import { RoleDbService } from '../role-db/role-db.service.js';
@@ -53,8 +54,18 @@ export class UserDbService {
     // Add option to create "invalid" users, should only be used by system
     byPassRoleCheck?: boolean,
   ): AsyncFailable<EUserBackend> {
-    if (await this.exists(username))
-      return Fail(FT.Conflict, 'User already exists');
+    // The system users have to be there, also when someone already has a name
+    // that is almost the same
+    const taken = byPassRoleCheck
+      ? await this.exists(username)
+      : await this.isTaken(username);
+    if (HasFailed(taken)) return taken;
+    if (taken) return Fail(FT.Conflict, 'User already exists');
+
+    if (!byPassRoleCheck) {
+      const rolesExist = await this.rolesService.assertExist(roles ?? []);
+      if (HasFailed(rolesExist)) return rolesExist;
+    }
 
     const user = new EUserBackend();
     user.username = username;
@@ -72,6 +83,7 @@ export class UserDbService {
     try {
       return await this.usersRepository.save(user);
     } catch (e) {
+      if (IsUniqueViolation(e)) return Fail(FT.Conflict, 'User already exists');
       return Fail(FT.Database, e);
     }
   }
@@ -125,7 +137,14 @@ export class UserDbService {
       return userToModify;
     }
 
-    userToModify.roles = this.resultingRoles(userToModify.roles, roles);
+    // Roles the user already has were given when there was no check for this
+    const current = userToModify.roles;
+    const rolesExist = await this.rolesService.assertExist(
+      roles.filter((role) => !current.includes(role)),
+    );
+    if (HasFailed(rolesExist)) return rolesExist;
+
+    userToModify.roles = this.resultingRoles(current, roles);
 
     try {
       await this.usersRepository.update(
@@ -281,13 +300,21 @@ export class UserDbService {
   public async checkUsername(username: string): AsyncFailable<{
     available: boolean;
   }> {
-    try {
-      const found = await this.usersRepository.findOne({
-        where: { username },
-        select: { id: true },
-      });
+    const taken = await this.isTaken(username);
+    if (HasFailed(taken)) return taken;
+    return { available: !taken };
+  }
 
-      return { available: !found };
+  // Whether a new user cannot have this name. Names that only differ in case
+  // are taken too, nobody should be able to pass for someone else. Logging in
+  // does look at the case, as older users can have such names.
+  public async isTaken(username: string): AsyncFailable<boolean> {
+    try {
+      return await this.usersRepository.existsBy({
+        username: Raw((column) => `LOWER(${column}) = LOWER(:username)`, {
+          username,
+        }),
+      });
     } catch (e) {
       return Fail(FT.Database, e);
     }

@@ -1,4 +1,8 @@
-import { ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, ValidationErrors, Validators } from '@angular/forms';
+import {
+  MaxPasswordBytes,
+  PasswordBytes,
+} from 'picsur-shared/dist/validators/user.validators';
 import { errorsToError } from './util.validator';
 
 // Match this with user entity in shared lib
@@ -35,6 +39,15 @@ export const PasswordValidators = [
   Validators.maxLength(1024),
 ];
 
+// For passwords that are being set, older ones can be longer
+export const NewPasswordValidators = [
+  Validators.minLength(4),
+  (control: AbstractControl): ValidationErrors | null =>
+    PasswordBytes(control.value ?? '') > MaxPasswordBytes
+      ? { maxbytes: true }
+      : null,
+];
+
 export const CreatePasswordError = (
   errors: ValidationErrors | null,
 ): string => {
@@ -46,6 +59,8 @@ export const CreatePasswordError = (
       return 'Password is too short';
     case 'maxlength':
       return 'Password is too long';
+    case 'maxbytes':
+      return `Password is too long (at most ${MaxPasswordBytes} bytes)`;
     case 'compare':
       return 'Passwords do not match';
     default:

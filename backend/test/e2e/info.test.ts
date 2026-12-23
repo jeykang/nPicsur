@@ -41,6 +41,14 @@ describe('info', () => {
       'image',
     ]);
 
+    // Which routes do not take api keys
+    expect(upload.security).toBeUndefined();
+    const createKey = doc.paths['/api/apikeys/create'].post;
+    expect(createKey.description).toBe(
+      'Required permissions: apikey. Does not accept API keys.',
+    );
+    expect(createKey.security).toEqual([{}, { jwt: [] }]);
+
     const list = doc.paths['/api/image/list'].post;
     expect(
       list.requestBody.content['application/json'].schema.required,

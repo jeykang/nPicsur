@@ -5,6 +5,7 @@ import {
   expectFailure,
   expectSuccess,
 } from './helpers/client.js';
+import { connectDb } from './helpers/db.js';
 import { makePng } from './helpers/images.js';
 
 describe('gallery', () => {
@@ -81,6 +82,32 @@ describe('gallery', () => {
       await Client.guest().post('/api/gallery/list', { count: 2, page: 1 }),
     );
     expect(second.results[0].id).toBe(ids[0]);
+  });
+
+  it('keeps images uploaded at the same moment on their page', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const { id } = await bob.client.uploadOk(await makePng());
+      expectSuccess(
+        await bob.client.post('/api/image/update', { id, listed: true }),
+      );
+      ids.push(id);
+    }
+    const db = await connectDb();
+    await db.query(
+      'UPDATE e_image_backend SET created = now() WHERE id = ANY($1)',
+      [ids],
+    );
+    await db.end();
+
+    const pages: string[] = [];
+    for (let page = 0; page < 3; page++) {
+      const list = expectSuccess(
+        await Client.guest().post('/api/gallery/list', { count: 2, page }),
+      );
+      pages.push(...list.results.map((image: any) => image.id));
+    }
+    expect(pages).toEqual(ids.sort().reverse());
   });
 
   it('leaves out expired images', async () => {

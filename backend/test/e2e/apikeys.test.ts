@@ -7,6 +7,7 @@ import {
   createUser,
   expectFailure,
   expectSuccess,
+  uniqueName,
 } from './helpers/client.js';
 import { makePng } from './helpers/images.js';
 
@@ -133,6 +134,70 @@ describe('api keys', () => {
       await client.post('/api/apikeys/info', { id: key.id }),
     );
     expect(info.last_used).not.toBeNull();
+  });
+
+  // When a key was last used is saved in the background. It used to be able to
+  // take the whole server down.
+  it('can be deleted while they are being used', async () => {
+    const { client } = await createUser(admin);
+    for (let round = 0; round < 3; round++) {
+      const key = expectSuccess(await client.post('/api/apikeys/create'));
+      const viaKey = Client.withApiKey(key.key);
+      let deleted = false;
+      const requests = Array.from({ length: 40 }, async () => {
+        while (!deleted) await viaKey.get('/api/user/me/permissions');
+      });
+      await new Promise((r) => setTimeout(r, 100));
+      expectSuccess(await client.post('/api/apikeys/delete', { id: key.id }));
+      deleted = true;
+      await Promise.all(requests);
+    }
+
+    const list = expectSuccess(
+      await client.post('/api/apikeys/list', { count: 10, page: 0 }),
+    );
+    expect(list.total).toBe(0);
+  });
+
+  // Whoever finds a key would otherwise keep access after it is deleted
+  it('cannot be used to get access that outlasts them', async () => {
+    const { client, id, username, password } = await createUser(admin, [
+      'admin',
+    ]);
+    const key = expectSuccess(await client.post('/api/apikeys/create'));
+    const viaKey = Client.withApiKey(key.key);
+    const name = uniqueName();
+
+    const refused: [string, unknown][] = [
+      ['/api/apikeys/create', undefined],
+      ['/api/user/create', { username: name, password, roles: ['admin'] }],
+      ['/api/user/update', { id, password: 'taken-over' }],
+      ['/api/roles/update', { name: 'guest', permissions: ['user-admin'] }],
+      ['/api/server/settings', { values: { password_login: 'true' } }],
+    ];
+    for (const [path, body] of refused) {
+      const res = await viaKey.post(path, body);
+      const { message } = expectFailure(res, 403, 'permission');
+      expect(message, path).toMatch(/^Log in to /);
+    }
+
+    // The password still is the same, and nothing was created
+    await Client.user(username, password);
+    const page = { count: 10, page: 0 };
+    const keys = await client.post('/api/apikeys/list', {
+      ...page,
+      user_id: id,
+    });
+    expect(expectSuccess(keys).total).toBe(1);
+    const check = await admin.post('/api/user/checkname', { username: name });
+    expect(expectSuccess(check)).toEqual({ available: true });
+
+    // Anything else their owner may do still works
+    expectSuccess(await viaKey.post('/api/user/list', page));
+    expectSuccess(await viaKey.get('/api/roles/list'));
+    expectSuccess(await viaKey.get('/api/server/settings'));
+    const other = await createUser(admin);
+    expectSuccess(await viaKey.post('/api/user/delete', { id: other.id }));
   });
 
   it("hides other users' keys", async () => {

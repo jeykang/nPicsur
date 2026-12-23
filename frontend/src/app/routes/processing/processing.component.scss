@@ -1,0 +1,18 @@
+.results {
+  max-height: 60vh;
+  overflow-y: auto;
+
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 0.25em 1em;
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}

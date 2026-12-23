@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ServerSetting } from 'picsur-shared/dist/dto/server-settings.dto';
-import { ParseInt } from 'picsur-shared/dist/util/parse-simple';
-import { DefaultMaxFileSize, GetServerSetting } from '../server-settings.js';
+import { GetServerSettingAnyNumber } from '../server-settings.js';
 
 @Injectable()
 export class MultipartConfigService {
@@ -12,10 +11,7 @@ export class MultipartConfigService {
   }
 
   public getMaxFileSize(): number {
-    return ParseInt(
-      GetServerSetting(ServerSetting.MaxFileSize),
-      DefaultMaxFileSize,
-    );
+    return GetServerSettingAnyNumber(ServerSetting.MaxFileSize);
   }
 
   public getLimits(fileLimit?: number) {

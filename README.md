@@ -17,12 +17,12 @@ A self-hosted image sharing service inspired by Imgur and Pastebin.
   - Changing a password now logs that user out everywhere.
   - Deletion links ask for confirmation, so link previews in chat apps no longer delete images.
   - New instances generate a random admin password unless `PICSUR_ADMIN_PASSWORD` is set.
-  - API keys are hashed, shown only at creation, and cannot be exchanged for login tokens.
+  - API keys are hashed, shown only at creation, and cannot be used to gain [lasting access](#api).
 - **New features:** albums, a public gallery, a light theme, password changes, OpenID Connect login, and a server settings page.
 - **Telemetry removed:** instances no longer report their hostname, user count, or image count to the original author.
 - **Updated dependencies:** Node.js 24, NestJS 12, and Fastify 5 for the server; Angular 22 for the frontend.
 - **Docker image** for amd64 and arm64 with HEIC (iPhone photos), JPEG XL and JPEG 2000 support. It is tested in CI before it is published.
-- **End-to-end tests:** CI covers database, S3, and filesystem storage, plus the Docker image.
+- **End-to-end tests:** CI tests database, S3, and filesystem storage, as well as the Docker image and its frontend in a browser.
 
 ## Features
 
@@ -92,7 +92,7 @@ Set these options through environment variables. They configure startup or let y
 | `PICSUR_DB_USERNAME`          | `picsur`                            |                                                                                                                                                   |
 | `PICSUR_DB_PASSWORD`          | `picsur`                            |                                                                                                                                                   |
 | `PICSUR_DB_DATABASE`          | `picsur`                            |                                                                                                                                                   |
-| `PICSUR_ADMIN_PASSWORD`       | random, printed in the log          | Initial admin password; change it later under Settings → Account                                                                                  |
+| `PICSUR_ADMIN_PASSWORD`       | random, printed in the log          | Initial admin password, of which the first 72 bytes count; change it later under Settings → Account                                               |
 | `PICSUR_JWT_SECRET`           | generated, stored in the db         | Signs login tokens. Anyone with this secret can impersonate any user                                                                              |
 | `PICSUR_ENCRYPTION_KEY`       | generated, stored in the db         | Encrypts saved secrets. Set it to keep the encryption key out of the database; see below                                                          |
 | `PICSUR_HOST` / `PICSUR_PORT` | `0.0.0.0` / `8080`                  | Where the server listens                                                                                                                          |
@@ -373,6 +373,8 @@ Changes to existing behavior:
 - The public gallery starts empty. Users choose which images to include. The guest and user roles receive the “View the gallery” permission.
 - The token from `/api/user/me` is empty when authenticated with an API key. API keys are used directly instead.
 - API keys are shown only at creation. Existing keys and ShareX configs still work. Each new ShareX config gets its own key.
+- API keys cannot create other keys or change accounts, roles, or server settings. See [API](#api).
+- New passwords can be up to 72 bytes long. Longer existing passwords still work.
 - The image metadata (`/i/meta/:id`) only shows the uploader's id and username.
 - The statistics proxy (`/api/usage/report`) only accepts JSON.
 - System settings move to Settings → Server automatically. Saved values override environment variables, including `PICSUR_JWT_EXPIRY`. See [Configuration](#configuration).
@@ -471,7 +473,18 @@ pnpm --filter picsur-backend test:unit
 pnpm --filter picsur-backend test:e2e
 ```
 
-End-to-end tests start the built backend with a temporary database. They can also test object storage or a Docker image; see [`global-setup.ts`](backend/test/e2e/global-setup.ts) for options. Build the image with `docker build -t picsur .`.
+End-to-end tests start the built backend against a temporary database, and can also run against object storage or a Docker image built with `docker build -t picsur .`; see [`server.ts`](backend/test/e2e/helpers/server.ts) for options.
+
+Browser tests open the built frontend in Chromium and accept the same options:
+
+```sh
+pnpm --filter picsur-backend exec playwright install chromium
+
+pnpm build
+pnpm --filter picsur-backend test:browser
+```
+
+After a failure, run `pnpm --filter picsur-backend exec playwright show-report test/browser/.output/report` to see the error and a screenshot.
 
 ## API
 
@@ -481,6 +494,8 @@ Authenticate with either:
 
 - `Authorization: Bearer <token>`, using a token from `/api/user/login`.
 - `Authorization: Api-Key <key>`, using a key from Settings → API keys.
+
+API keys have the permissions of their owner, except for what could turn a leaked key into lasting access. Use a login token to create API keys, create or change users, change roles or server settings, set your password, or link a login. The reference says which routes do not accept API keys.
 
 Upload responses include the viewer URL in `data.links.view` and a direct image URL in `data.links.image`. Both use `data.short_id`, the 22-character, case-sensitive Base64URL encoding of the image UUID’s 16 bytes, without padding. The same image opens with either ID in `/view/<id>`, `/i/<id>.<format>`, and `/i/meta/<id>`. Omitting the extension requests the original file, if saved.
 

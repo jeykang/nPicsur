@@ -120,6 +120,18 @@ describe('roles', () => {
     );
   });
 
+  it('creates a role once when asked to at the same time', async () => {
+    const name = roleName();
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        admin.post('/api/roles/create', { name, permissions: [] }),
+      ),
+    );
+    const refused = results.filter((res) => !res.json.success);
+    expect(refused).toHaveLength(4);
+    for (const res of refused) expectFailure(res, 409, 'conflict');
+  });
+
   it('protects the system roles', async () => {
     expectFailure(
       await admin.post('/api/roles/update', {

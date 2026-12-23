@@ -122,7 +122,7 @@ export class ApiKeyDbService {
     try {
       apikey.name = name;
 
-      return this.apikeyRepo.save(apikey);
+      return await this.apikeyRepo.save(apikey);
     } catch (e) {
       return Fail(FT.Database, e);
     }
@@ -152,7 +152,10 @@ export class ApiKeyDbService {
       });
       if (!apikey) return Fail(FT.NotFound, 'API key not found');
 
-      this.updateLastUsed(apikey);
+      // Requests do not wait for this
+      this.updateLastUsed(apikey.id).catch((e) =>
+        this.logger.error(`Saving when an API key was last used: ${e}`),
+      );
 
       return apikey as EApiKeyBackend<EUserBackend>;
     } catch (e) {
@@ -160,10 +163,9 @@ export class ApiKeyDbService {
     }
   }
 
-  private updateLastUsed(apikey: EApiKeyBackend) {
-    (async () => {
-      apikey.last_used = new Date();
-      this.apikeyRepo.save(apikey);
-    })().catch(this.logger.error.bind(this.logger));
+  // The key can be deleted in the meantime. An update then does nothing, while
+  // saving the whole key would try to add it again.
+  private async updateLastUsed(id: string): Promise<void> {
+    await this.apikeyRepo.update({ id }, { last_used: new Date() });
   }
 }

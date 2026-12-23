@@ -6,6 +6,7 @@ import {
   expectSuccess,
   uniqueName,
 } from './helpers/client.js';
+import { connectDb } from './helpers/db.js';
 
 describe('user management', () => {
   let admin: Client;
@@ -62,6 +63,110 @@ describe('user management', () => {
       roles: [],
     });
     expectFailure(res, 409, 'conflict');
+  });
+
+  it('creates a user once when asked to at the same time', async () => {
+    const user = {
+      username: uniqueName(),
+      password: 'correct-horse',
+      roles: [],
+    };
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => admin.post('/api/user/create', user)),
+    );
+    const refused = results.filter((res) => !res.json.success);
+    expect(refused).toHaveLength(4);
+    for (const res of refused) expectFailure(res, 409, 'conflict');
+  });
+
+  // Someone could pass for someone else with those
+  it('refuses usernames that only differ in case', async () => {
+    const { username, password } = await createUser(admin);
+    for (const name of [username.toUpperCase(), 'Admin', 'GUEST']) {
+      expect(name).not.toBe(username);
+      expectFailure(
+        await admin.post('/api/user/create', {
+          username: name,
+          password,
+          roles: [],
+        }),
+        409,
+        'conflict',
+      );
+      const check = await admin.post('/api/user/checkname', { username: name });
+      expect(expectSuccess(check)).toEqual({ available: false });
+    }
+
+    // Users who have such names keep them, so logging in takes the exact one
+    await expect(
+      Client.user(username.toUpperCase(), password),
+    ).rejects.toThrow();
+  });
+
+  it('refuses unknown roles', async () => {
+    const username = uniqueName();
+    const res = await admin.post('/api/user/create', {
+      username,
+      password: 'correct-horse',
+      roles: ['admin', 'nosuchrole', 'orthis'],
+    });
+    const { message } = expectFailure(res, 400, 'usrvalidation');
+    expect(message).toBe('Unknown roles: nosuchrole, orthis');
+    const check = await admin.post('/api/user/checkname', { username });
+    expect(expectSuccess(check)).toEqual({ available: true });
+
+    // Neither the roles nor the password change
+    const { id, client } = await createUser(admin);
+    expectFailure(
+      await admin.post('/api/user/update', {
+        id,
+        roles: ['nosuchrole'],
+        password: 'another-password',
+      }),
+      400,
+      'usrvalidation',
+    );
+    const me = expectSuccess(await client.get('/api/user/me'));
+    expect(me.user.roles).toEqual(['user']);
+  });
+
+  it('can still change users with roles from when they were not checked', async () => {
+    const { id } = await createUser(admin);
+    const db = await connectDb();
+    await db.query('UPDATE e_user_backend SET roles = $1 WHERE id = $2', [
+      ['user', 'nosuchrole'],
+      id,
+    ]);
+    await db.end();
+
+    const kept = expectSuccess(
+      await admin.post('/api/user/update', {
+        id,
+        roles: ['user', 'nosuchrole', 'admin'],
+      }),
+    );
+    expect(kept.roles).toEqual(['user', 'nosuchrole', 'admin']);
+    const removed = expectSuccess(
+      await admin.post('/api/user/update', { id, roles: [] }),
+    );
+    expect(removed.roles).toEqual(['user']);
+  });
+
+  it('does not pretend to rename users', async () => {
+    const { id, username } = await createUser(admin);
+    const res = await admin.post('/api/user/update', {
+      id,
+      username: uniqueName(),
+      roles: ['admin'],
+    });
+    const { message } = expectFailure(res, 400, 'usrvalidation');
+    expect(message).toBe('Usernames cannot be changed');
+
+    // The one they have is fine, like when sending back the whole user
+    const updated = expectSuccess(
+      await admin.post('/api/user/update', { id, username, roles: [] }),
+    );
+    expect(updated).toMatchObject({ username, roles: ['user'] });
   });
 
   it('validates usernames', async () => {

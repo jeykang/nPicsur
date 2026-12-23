@@ -3,9 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { AsyncFailable, Fail, FT } from 'picsur-shared/dist/types/failable';
 import { Repository } from 'typeorm';
 import { EUserOidcBackend } from '../../database/entities/users/user-oidc.entity.js';
-
-// Postgres' error code for a duplicate value in a unique column
-const UniqueViolation = '23505';
+import { IsUniqueViolation } from '../../util/unique-violation.js';
 
 // Logins at an OpenID Connect provider, and the users they are linked to
 @Injectable()
@@ -57,8 +55,8 @@ export class UserOidcDbService {
 
     try {
       return await this.repository.save(link);
-    } catch (e: any) {
-      if (e?.code === UniqueViolation) {
+    } catch (e) {
+      if (IsUniqueViolation(e)) {
         return Fail(FT.Conflict, 'One of these accounts is linked already');
       }
       return Fail(FT.Database, e);

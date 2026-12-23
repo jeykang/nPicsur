@@ -59,6 +59,10 @@ describe('security', () => {
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN');
     expect(res.headers.get('x-powered-by')).toBeNull();
+    // Without the hosts below this one, they might not use HTTPS
+    expect(res.headers.get('strict-transport-security')).toBe(
+      'max-age=31536000',
+    );
   });
 
   it('does not allow cross origin api requests', async () => {

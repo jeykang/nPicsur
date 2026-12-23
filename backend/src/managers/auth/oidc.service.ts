@@ -6,6 +6,7 @@ import {
   Fail,
   FT,
   HasFailed,
+  ThrowIfFailed,
 } from 'picsur-shared/dist/types/failable';
 import { UserDbService } from '../../collections/user-db/user-db.service.js';
 import { UserOidcDbService } from '../../collections/user-db/user-oidc-db.service.js';
@@ -320,7 +321,8 @@ export class OidcService {
   ): AsyncFailable<EUserBackend> {
     const username = await FreeUsername(
       UsernameFromClaims(claims, config.usernameClaim),
-      (username) => this.usersService.exists(username),
+      async (username) =>
+        ThrowIfFailed(await this.usersService.isTaken(username)),
     );
     if (username === null) {
       return Fail(FT.Conflict, 'Could not find a free username');

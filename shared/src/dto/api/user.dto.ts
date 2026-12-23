@@ -3,18 +3,16 @@ import { EUserSchema } from '../../entities/user.entity.js';
 import { createZodDto } from '../../util/create-zod-dto.js';
 import { IsStringList } from '../../validators/string-list.validator.js';
 import {
+  IsNewPassword,
   IsPlainTextPwd,
   IsUsername,
 } from '../../validators/user.validators.js';
 
-// Api
-const UserPassSchema = z.object({
+// UserLogin
+export const UserLoginRequestSchema = z.object({
   username: IsUsername(),
   password: IsPlainTextPwd(),
 });
-
-// UserLogin
-export const UserLoginRequestSchema = UserPassSchema;
 export class UserLoginRequest extends createZodDto(UserLoginRequestSchema) {}
 
 export const UserLoginResponseSchema = z.object({
@@ -23,7 +21,10 @@ export const UserLoginResponseSchema = z.object({
 export class UserLoginResponse extends createZodDto(UserLoginResponseSchema) {}
 
 // UserRegister
-export const UserRegisterRequestSchema = UserPassSchema;
+export const UserRegisterRequestSchema = z.object({
+  username: IsUsername(),
+  password: IsNewPassword(),
+});
 export class UserRegisterRequest extends createZodDto(
   UserRegisterRequestSchema,
 ) {}
@@ -38,7 +39,7 @@ export const UserChangePasswordRequestSchema = z.object({
   // Left out by users who have no password yet, as they log in with OpenID
   // Connect
   current_password: IsPlainTextPwd().optional(),
-  new_password: IsPlainTextPwd(),
+  new_password: IsNewPassword(),
 });
 export class UserChangePasswordRequest extends createZodDto(
   UserChangePasswordRequestSchema,

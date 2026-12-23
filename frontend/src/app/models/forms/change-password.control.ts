@@ -3,14 +3,15 @@ import { Fail, Failable, FT } from 'picsur-shared/dist/types/failable';
 import { Compare } from '../validators/compare.validator';
 import {
   CreatePasswordError,
+  NewPasswordValidators,
   PasswordValidators,
 } from '../validators/user.validator';
 
 export class ChangePasswordControl {
   public currentPassword = new FormControl('', PasswordValidators);
-  public newPassword = new FormControl('', PasswordValidators);
+  public newPassword = new FormControl('', NewPasswordValidators);
   public newPasswordConfirm = new FormControl('', [
-    ...PasswordValidators,
+    ...NewPasswordValidators,
     Compare(this.newPassword),
   ]);
 

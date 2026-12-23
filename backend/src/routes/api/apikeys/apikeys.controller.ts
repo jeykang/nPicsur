@@ -16,6 +16,7 @@ import { ApiKeyDbService } from '../../../collections/apikey-db/apikey-db.servic
 import { EasyThrottle } from '../../../decorators/easy-throttle.decorator.js';
 import {
   HasPermission,
+  LoginOnly,
   RequiredPermissions,
 } from '../../../decorators/permissions.decorator.js';
 import { ReqUserID } from '../../../decorators/request-user.decorator.js';
@@ -54,6 +55,7 @@ export class ApiKeysController {
 
   @Post('create')
   @Returns(ApiKeyCreateResponse)
+  @LoginOnly('create API keys')
   @EasyThrottle(10)
   async createApiKey(
     @ReqUserID() userID: string,

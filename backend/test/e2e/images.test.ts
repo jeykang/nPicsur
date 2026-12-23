@@ -145,6 +145,25 @@ describe('image upload and retrieval', () => {
     expect(meta.image.file_name).toBe('holiday.final');
   });
 
+  it('shortens long names, and leaves out what cannot be stored', async () => {
+    // Would cut the emoji in half
+    const name = 'x'.repeat(254) + '🌴' + 'y'.repeat(100_000) + '.png';
+    const long = await user.client.uploadOk(png, name);
+    expect(long.file_name).toBe('x'.repeat(254));
+
+    const raw = Buffer.concat([
+      Buffer.from('--picsur\r\nContent-Disposition: form-data; name="image"; '),
+      Buffer.from("filename*=UTF-8''with%00nul.png\r\n\r\n"),
+      png,
+      Buffer.from('\r\n--picsur--\r\n'),
+    ]);
+    const nul = await user.client.request('POST', '/api/image/upload', {
+      headers: { 'Content-Type': 'multipart/form-data; boundary=picsur' },
+      raw,
+    });
+    expect(expectSuccess(nul).file_name).toBe('withnul');
+  });
+
   it('does not let guests upload by default', async () => {
     expectFailure(await Client.guest().upload(png), 403, 'permission');
   });
@@ -1292,6 +1311,16 @@ describe('image management', () => {
       await alice.client.post('/api/image/update', { id, expires_at: null }),
     );
     expect(cleared.expires_at).toBeNull();
+  });
+
+  it('refuses names that are too long or cannot be stored', async () => {
+    const { id } = await alice.client.uploadOk(png);
+    const rename = (file_name: string) =>
+      alice.client.post('/api/image/update', { id, file_name });
+    expectFailure(await rename('x'.repeat(256)), 400, 'usrvalidation');
+    expectFailure(await rename('with\0nul'), 400, 'usrvalidation');
+    const name = 'x'.repeat(255);
+    expect(expectSuccess(await rename(name)).file_name).toBe(name);
   });
 
   it('refuses expiry dates in the past', async () => {

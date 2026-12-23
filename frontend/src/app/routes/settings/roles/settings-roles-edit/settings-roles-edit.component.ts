@@ -42,6 +42,8 @@ export class SettingsRolesEditComponent implements OnInit {
   model = new UpdateRoleControl();
   allPermissions: string[] = [];
   lockedPermissions: string[] = [];
+  // Saving a role before its permissions are here would take them all away
+  loaded = false;
 
   get adding() {
     return this.mode === EditMode.add;
@@ -69,6 +71,7 @@ export class SettingsRolesEditComponent implements OnInit {
     const rolename = this.route.snapshot.paramMap.get('role');
     if (!rolename) {
       this.mode = EditMode.add;
+      this.loaded = true;
       return;
     }
     this.mode = EditMode.edit;
@@ -76,7 +79,7 @@ export class SettingsRolesEditComponent implements OnInit {
 
     // Get special permissions
     const SpecialRoles = await this.staticInfo.getSpecialRoles();
-    this.lockedPermissions = SpecialRoles.LockedPermissions[rolename];
+    this.lockedPermissions = SpecialRoles.LockedPermissions[rolename] ?? [];
 
     // Fetch data and populate form
     const role = await this.rolesService.getRole(rolename);
@@ -84,6 +87,7 @@ export class SettingsRolesEditComponent implements OnInit {
       return this.errorService.showFailure(role, this.logger);
     this.model.putRoleName(role.name);
     this.model.putPermissions(role.permissions);
+    this.loaded = true;
   }
 
   private async initPermissions() {
@@ -92,6 +96,7 @@ export class SettingsRolesEditComponent implements OnInit {
   }
 
   async updateRole() {
+    if (!this.loaded) return;
     const data = this.model.getData();
 
     if (this.adding) {

@@ -134,7 +134,7 @@ for (const { dir, manifest } of projects) {
 
 function report(copy) {
   console.error(
-    'Checking for vulnerabilities and fixes, this can take a minute',
+    'Checking dependencies for known vulnerabilities and available fixes…',
   );
   let remaining = audit(copy);
   const found = remaining;
@@ -204,7 +204,7 @@ function report(copy) {
   console.log(
     `${advisories.length} known vulnerabilities in ${names.size} packages: ` +
       `${counts.join(', ')}.\n` +
-      'Production marks what the backend runs with, in the Docker image.\n',
+      '(production) marks dependencies used by the backend in the Docker image.\n',
   );
 
   const label = (findings) =>
@@ -229,8 +229,7 @@ function report(copy) {
 
   if (steps.length) {
     console.log(
-      'Fixed by these updates within the ranges in package.json, in this ' +
-        'order:\n',
+      'Run these updates in order. They stay within the ranges in package.json.\n',
     );
   }
   for (const { args, fixed, before, after } of steps) {
@@ -279,7 +278,9 @@ function report(copy) {
     console.log(`  ${name} ${version}${label(findings)}`);
     describe(findings);
     if (!fix) {
-      console.log('    No version without these vulnerabilities is released.');
+      console.log(
+        '    Could not identify a version that fixes all these issues.',
+      );
     } else if (path.length === 2) {
       if (semver.satisfies(fix, `^${version}`)) {
         for (const dir of new Set(findings.map((finding) => finding.path[0]))) {
@@ -290,8 +291,7 @@ function report(copy) {
         }
       } else {
         console.log(
-          `    Fixed in ${fix}, a new major version, which can need changes ` +
-            'to the code.',
+          `    Version ${fix} falls outside ^${version}. Check for compatibility changes before updating.`,
         );
       }
     } else {
@@ -299,10 +299,8 @@ function report(copy) {
         ...new Set(findings.map((finding) => finding.path.at(-2))),
       ];
       console.log(
-        `    Fixed in ${fix}, but no update within the ranges makes ` +
-          `${parents.join(' and ')} use it.\n` +
-          `    New versions of ${parents.join(' and ')} may, or an override ` +
-          'in pnpm-workspace.yaml forces it:',
+        `    Check whether newer versions of ${parents.join(' and ')} use ${name} ${fix} or later.\n` +
+          '    You can also test these overrides in pnpm-workspace.yaml. Check for compatibility first.',
       );
       for (const parent of parents) {
         console.log(`      '${parent}>${name}': ^${fix}`);

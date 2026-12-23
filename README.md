@@ -458,7 +458,7 @@ Open Picsur over HTTPS or on localhost and check that your browser allows clipbo
 
 ## Development
 
-Install Node.js 24 (see `.nvmrc`), [Rust](https://rustup.rs) 1.88 or newer, and Docker, then enable pnpm through Corepack and prepare the project:
+Install Node.js 24 (see `.nvmrc`), [Rust](https://rustup.rs) 1.88 or newer, and Docker with Compose. From the repository root, enable pnpm, start the development database, and build the shared package and image worker.
 
 ```sh
 corepack enable
@@ -469,9 +469,9 @@ pnpm --filter picsur-shared build
 pnpm build:worker
 ```
 
-The image worker in `worker` runs on Linux and macOS; use WSL on Windows. Build it again after changing it. It uses libvips 8.18 or newer if `pkg-config` finds it. Otherwise it uses the version that comes with sharp, a development dependency, which does not support HEIC, JPEG XL, or JPEG 2000.
+The Rust worker runs on Linux and macOS. On Windows, use WSL. Run `pnpm build:worker` again after changing the worker. If `pkg-config` finds libvips 8.18 or newer, the worker links to it. Otherwise, it links to the library bundled with the sharp development dependency. Keep that dependency installed when running this build. For HEIC, JPEG XL, or JPEG 2000, use a system libvips build with the required codecs or the Picsur Docker image.
 
-Run the frontend and backend watchers in separate terminals:
+Run the two watchers in separate terminals. After the first frontend build, open <http://localhost:8080>.
 
 ```sh
 # Terminal 1: rebuild the frontend on changes
@@ -483,18 +483,18 @@ pnpm --filter picsur-frontend watch
 pnpm --filter picsur-backend start:dev
 ```
 
-Tests, with the development database running:
+Leave the development database running for the end-to-end tests.
 
 ```sh
 pnpm --filter picsur-backend build
 pnpm --filter picsur-backend test:unit
 pnpm --filter picsur-backend test:e2e
-cargo test --manifest-path worker/Cargo.toml
+cargo test --locked --manifest-path worker/Cargo.toml
 ```
 
-End-to-end tests start the built backend against a temporary database, and can also run against object storage or a Docker image built with `docker build -t picsur .`; see [`server.ts`](backend/test/e2e/helpers/server.ts) for options.
+The end-to-end tests start the compiled backend against a temporary database. You can also test object storage or a Docker image built with `docker build -t picsur .`. See [server.ts](backend/test/e2e/helpers/server.ts) for server options and [global-setup.ts](backend/test/e2e/global-setup.ts) for codec and S3 test options.
 
-Browser tests open the built frontend in Chromium and accept the same options:
+The browser tests use the same server options and require a frontend build. Install Chromium once, or set `E2E_BROWSER` to the path of your Chrome or Chromium executable.
 
 ```sh
 pnpm --filter picsur-backend exec playwright install chromium

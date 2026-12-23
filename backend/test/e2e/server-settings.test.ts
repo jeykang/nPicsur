@@ -217,7 +217,7 @@ describe('server settings', () => {
     expect(await storedValue('max_concurrent_conversions')).toBe('2');
     expect(await settingsOrder()).toBe('saved-first');
     expect(serverLog()).toContain(
-      'PICSUR_MAX_FILE_SIZE were saved as well when the environment came first',
+      'Removed saved copies of these environment variables: PICSUR_MAX_FILE_SIZE.',
     );
 
     expectSuccess(await update(admin, { max_concurrent_conversions: null }));

@@ -119,13 +119,13 @@ export class ServerSettingsService implements OnApplicationBootstrap {
         key = await this.stateDb.get(GeneratedKeyState);
         if (!HasFailed(key) && key !== null) {
           this.logger.log(
-            `Generated a key to encrypt secrets with, it is kept in the database. Set ${EncryptionKeyEnv} to protect secrets from copies of the database as well.`,
+            `Generated an encryption key and stored it in the database. Set ${EncryptionKeyEnv} to keep the key separate from database backups.`,
           );
         }
       }
       if (HasFailed(key) || key === null) {
         this.logger.error(
-          `There is no key to encrypt secrets with, they cannot be saved on the settings page. Set ${EncryptionKeyEnv}.`,
+          `Cannot save secrets without an encryption key. Set ${EncryptionKeyEnv}.`,
         );
         return;
       }
@@ -154,7 +154,7 @@ export class ServerSettingsService implements OnApplicationBootstrap {
     }
     UseGeneratedEncryptionKey(null);
     this.logger.log(
-      `Removed the generated encryption key from the database, ${EncryptionKeyEnv} is used instead`,
+      `Removed the generated key from the database. Picsur now uses ${EncryptionKeyEnv}`,
     );
   }
 
@@ -278,7 +278,8 @@ export class ServerSettingsService implements OnApplicationBootstrap {
 
     if (storage === StorageDriver.S3) {
       const s3 = plan.storage.s3;
-      if (s3 === null) return Fail(FT.BadRequest, 'There is no bucket to test');
+      if (s3 === null)
+        return Fail(FT.BadRequest, 'Enter a bucket name before testing');
       const tested = await TestS3Storage(s3);
       if (HasFailed(tested)) return tested;
       return {
@@ -291,7 +292,7 @@ export class ServerSettingsService implements OnApplicationBootstrap {
 
     const filesystem = plan.storage.filesystem;
     if (filesystem === null) {
-      return Fail(FT.BadRequest, 'There is no directory to test');
+      return Fail(FT.BadRequest, 'Enter a directory path before testing');
     }
     const tested = await TestDiskStorage(filesystem);
     if (HasFailed(tested)) return tested;
@@ -310,7 +311,10 @@ export class ServerSettingsService implements OnApplicationBootstrap {
     const plan = await this.plan(values);
     if (HasFailed(plan)) return plan;
     if (plan.login.oidc === null) {
-      return Fail(FT.BadRequest, 'Set an issuer and a client id first');
+      return Fail(
+        FT.BadRequest,
+        'Enter the issuer URL and client ID before testing',
+      );
     }
     return TestOidc(plan.login.oidc);
   }
@@ -319,7 +323,7 @@ export class ServerSettingsService implements OnApplicationBootstrap {
     if (this.migration.isRunning) {
       return Fail(
         FT.Conflict,
-        'Images are being moved, wait for that or stop it first',
+        'Wait for the image move to finish or stop it before restarting',
       );
     }
 
@@ -337,7 +341,7 @@ export class ServerSettingsService implements OnApplicationBootstrap {
 
     const requested = RequestRestart();
     if (HasFailed(requested)) return requested;
-    this.logger.log('Restarting, as asked on the settings page');
+    this.logger.log('Restart requested from Settings → Server');
     return StartedAt();
   }
 
@@ -389,7 +393,7 @@ export class ServerSettingsService implements OnApplicationBootstrap {
         ) {
           return Fail(
             FT.Internal,
-            'There is no key to encrypt secrets with, the server log says why',
+            'Cannot save secrets without an encryption key. Check the server log',
           );
         }
       }
@@ -553,7 +557,7 @@ export class ServerSettingsService implements OnApplicationBootstrap {
         : `The directory "${running.filesystem?.path}"`;
     return Fail(
       FT.Conflict,
-      `${where} still holds ${files} ${files === 1 ? 'image file, move it' : 'image files, move them'} elsewhere first`,
+      `${where} still holds ${files} ${files === 1 ? 'image file. Move it' : 'image files. Move them'} elsewhere first`,
     );
   }
 }

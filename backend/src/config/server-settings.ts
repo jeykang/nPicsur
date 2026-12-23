@@ -295,11 +295,9 @@ async function dropEnvironmentCopies(
 
   if (copies.length > 0) {
     logger.log(
-      `Settings saved on the settings page now come before environment variables. ${copies
+      `Saved settings now override environment variables. Removed saved copies of these environment variables: ${copies
         .map((row) => ServerSettingEnvName(row.key as ServerSetting))
-        .join(
-          ', ',
-        )} were saved as well when the environment came first, those copies are removed so the environment still sets them.`,
+        .join(', ')}.`,
     );
   }
   return rows.filter((row) => !copies.includes(row));
@@ -336,7 +334,7 @@ export async function LoadStoredServerSettings(
       return await ParseStoredServerSettings(saved, (key, reason) => {
         if (SecretServerSettings.includes(key)) {
           logger.error(
-            `The saved ${ServerSettingEnvName(key)} cannot be used, ${reason}. Set ${ServerSettingEnvName(key)} instead, or save it again on the settings page.`,
+            `Cannot use the saved ${ServerSettingEnvName(key)} because ${reason}. Set the environment variable or save the secret again under Settings → Server.`,
           );
         } else {
           logger.warn(`Ignoring the saved value of ${key}, ${reason}`);
@@ -347,7 +345,7 @@ export async function LoadStoredServerSettings(
       if (e?.code === '42P01') return new Map();
       if (attempt >= attempts) throw e;
       logger.warn(
-        `Cannot read the settings from the database yet, trying again: ${e?.message ?? e}`,
+        `Could not load settings from the database. Retrying after this error: ${e?.message ?? e}`,
       );
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     } finally {

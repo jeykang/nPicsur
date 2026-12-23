@@ -208,7 +208,7 @@ test('changes server settings', async ({ page, admin }) => {
 
 test('restarts the server when a setting needs it', async ({ page, admin }) => {
   const conversions = page.getByRole('textbox', {
-    name: 'Concurrent conversions',
+    name: 'Maximum concurrent conversions',
   });
 
   await logIn(page, admin);

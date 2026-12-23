@@ -99,7 +99,7 @@ test('leaves when the image expires', async ({ page, user }) => {
 
 test('changes an image', async ({ page, user }) => {
   const { id } = await user.client.uploadOk(await makePng(), 'holiday.png');
-  const title = page.getByRole('textbox', { name: 'Title' });
+  const title = page.getByRole('textbox', { name: 'Image name' });
 
   await logIn(page, user.client);
   await page.goto(`view/${id}`);

@@ -113,17 +113,7 @@ export class PrefOptionComponent implements OnInit {
   private async updatePreference(value: PrefValueType) {
     const result = await this.updateFunction(this.pref.key, value);
     if (!HasFailed(result)) {
-      const message =
-        this.pref.type === 'string'
-          ? `Updated ${this.name}`
-          : this.pref.type === 'number'
-            ? `Updated ${this.name}`
-            : this.pref.type === 'boolean'
-              ? value
-                ? `Enabled ${this.name}`
-                : `Disabled ${this.name}`
-              : '';
-      this.errorService.success(message);
+      this.errorService.success('Preference saved');
     } else {
       this.errorService.showFailure(result, this.logger);
     }

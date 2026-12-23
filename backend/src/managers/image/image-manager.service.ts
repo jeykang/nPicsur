@@ -103,7 +103,7 @@ export class ImageManagerService {
   ): AsyncFailable<EImageBackend> {
     if (options.expires_at !== undefined && options.expires_at !== null) {
       if (options.expires_at < new Date()) {
-        return Fail(FT.UsrValidation, 'Expiration date must be in the future');
+        return Fail(FT.UsrValidation, 'Choose an expiry time in the future');
       }
     }
 
@@ -119,7 +119,7 @@ export class ImageManagerService {
       ) {
         return Fail(
           FT.UsrValidation,
-          `Uploads of guests expire at ${new Date(latest).toISOString()} at the latest`,
+          `This guest upload must expire by ${new Date(latest).toISOString()}`,
         );
       }
     }

@@ -19,10 +19,10 @@ test('keeps preferences', async ({ page, user }) => {
   // Wait for preferences to reload once the user is known, otherwise that
   // reload closes an already-open dropdown
   await page.goto('settings/general', { waitUntil: 'networkidle' });
-  await choose(expiry, '1 Week');
-  await expectMessage(page, 'Updated New images expire after');
+  await choose(expiry, '1 week');
+  await expectMessage(page, 'Preference saved');
   await page.reload();
-  await expect(expiry).toHaveText('1 Week');
+  await expect(expiry).toHaveText('1 week');
   const upload = await user.client.upload(await makePng());
   expect(expectSuccess(upload).expires_at).not.toBeNull();
 });

@@ -25,8 +25,9 @@ export const HelmetOptions: FastifyHelmetOptions = {
   crossOriginResourcePolicy: true,
   // Do not send referrer header
   referrerPolicy: true,
-  // Ensure browser doesnt connect with HTTP
-  hsts: true,
+  // Ensure browser doesnt connect with HTTP. Only to this host, the ones below
+  // it may be served by something else that does not use HTTPS.
+  hsts: { includeSubDomains: false },
   noSniff: true,
   originAgentCluster: true,
   // Prevent prefetching of dns

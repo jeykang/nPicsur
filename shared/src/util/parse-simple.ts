@@ -20,7 +20,8 @@ export const ParseInt = <T extends number | null = null>(
 ): number | T => {
   if (typeof value === 'number') return Math.round(value);
   if (typeof value === 'boolean') return value ? 1 : 0;
-  if (typeof value === 'string') {
+  // Number() reads blank as 0, but it means nothing was filled in
+  if (typeof value === 'string' && value.trim() !== '') {
     const parsed = Number(value);
     if (!isNaN(parsed)) return Math.round(parsed);
   }
@@ -32,7 +33,8 @@ export const ParseInt = <T extends number | null = null>(
 };
 
 export const ParseIntZ = (value: unknown): number | null => {
-  return ParseInt(value, null);
+  // Image links with an empty ?rotate= have always worked
+  return value === '' ? 0 : ParseInt(value, null);
 };
 
 export const ParseString = <T extends string | null = null>(

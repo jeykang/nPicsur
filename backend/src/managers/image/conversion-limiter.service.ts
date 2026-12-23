@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { availableParallelism } from 'os';
 import { ServerSetting } from 'picsur-shared/dist/dto/server-settings.dto';
 import {
   AsyncFailable,
@@ -7,11 +6,7 @@ import {
   Failable,
   FT,
 } from 'picsur-shared/dist/types/failable';
-import { ParseInt } from 'picsur-shared/dist/util/parse-simple';
-import {
-  DefaultConversionRateLimit,
-  GetServerSetting,
-} from '../../config/server-settings.js';
+import { GetServerSettingAnyNumber } from '../../config/server-settings.js';
 
 const WINDOW_MS = 60 * 1000;
 // Requests waiting for a free worker, beyond this they are refused
@@ -37,17 +32,11 @@ export class ConversionLimiterService {
   constructor() {
     this.maxConcurrent = Math.max(
       1,
-      ParseInt(
-        GetServerSetting(ServerSetting.MaxConcurrentConversions),
-        availableParallelism(),
-      ),
+      GetServerSettingAnyNumber(ServerSetting.MaxConcurrentConversions),
     );
     this.perClientPerMinute = Math.max(
       0,
-      ParseInt(
-        GetServerSetting(ServerSetting.ConversionRateLimit),
-        DefaultConversionRateLimit,
-      ),
+      GetServerSettingAnyNumber(ServerSetting.ConversionRateLimit),
     );
     this.logger.log(
       `At most ${this.maxConcurrent} conversions at once, ` +

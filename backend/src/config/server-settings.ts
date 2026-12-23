@@ -12,7 +12,7 @@ import {
   ServerSettingValidators,
 } from 'picsur-shared/dist/dto/server-settings.dto';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
-import { ParseBool } from 'picsur-shared/dist/util/parse-simple';
+import { ParseBool, ParseInt } from 'picsur-shared/dist/util/parse-simple';
 import { ServerSettingsTable } from '../database/entities/system/server-setting.entity.js';
 import { SystemStateTable } from '../database/entities/system/system-state.entity.js';
 import { GetDbConnectionOptions } from './db-connection.js';
@@ -30,8 +30,8 @@ import {
 
 export type StoredServerSettings = ReadonlyMap<ServerSetting, string>;
 
-export const DefaultMaxFileSize = 128000000;
-export const DefaultConversionRateLimit = 120;
+const DefaultMaxFileSize = 128000000;
+const DefaultConversionRateLimit = 120;
 export const DefaultS3Region = 'us-east-1';
 // Loopback and private IPv4 addresses, which cover a reverse proxy in the
 // same docker network
@@ -160,17 +160,31 @@ export function GetServerSettingOrDefault(key: ServerSetting): string | null {
 
   const valid = ServerSettingValidators[key].safeParse(value);
   if (valid.success) return value;
-  if (!warnedInvalid.has(key)) {
-    warnedInvalid.add(key);
-    new Logger('ServerSettings').warn(
-      `${ServerSettingEnvName(key)} is ignored: ${valid.error.issues[0]?.message ?? 'Not a valid value'}`,
-    );
-  }
+  warnIgnored(key, valid.error.issues[0]?.message ?? 'Not a valid value');
   return ServerSettingDefault(key);
+}
+
+function warnIgnored(key: ServerSetting, reason: string) {
+  if (warnedInvalid.has(key)) return;
+  warnedInvalid.add(key);
+  new Logger('ServerSettings').warn(
+    `${ServerSettingEnvName(key)} is ignored: ${reason}`,
+  );
 }
 
 export function GetServerSettingNumber(key: ServerSetting): number {
   return Number(GetServerSettingOrDefault(key));
+}
+
+// For settings that could be set in the environment before there were limits
+// to what is saved. Numbers outside of those still count, only text that is
+// not a number is ignored.
+export function GetServerSettingAnyNumber(key: ServerSetting): number {
+  const value = GetServerSetting(key);
+  const number = ParseInt(value, null);
+  if (number !== null) return number;
+  if (value !== undefined) warnIgnored(key, 'Should be a whole number');
+  return Number(ServerSettingDefault(key));
 }
 
 export function GetServerSettingBool(key: ServerSetting): boolean {

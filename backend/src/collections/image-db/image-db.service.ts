@@ -208,6 +208,7 @@ export class ImageDBService {
           now: new Date(),
         })
         .orderBy('image.created', 'DESC')
+        .addOrderBy('image.id', 'DESC')
         .skip(count * page)
         .take(count)
         .getManyAndCount();

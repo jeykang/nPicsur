@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ThrowIfFailed } from 'picsur-shared/dist/types/failable';
 import { ImageDBService } from '../../collections/image-db/image-db.service.js';
 import { RoleDbService } from '../../collections/role-db/role-db.service.js';
 import { Permission } from '../../models/constants/permissions.const.js';
@@ -21,11 +22,13 @@ export class DemoManagerService {
   }
 
   public execute() {
-    this.executeAsync().catch(this.logger.error);
+    this.executeAsync().catch((e) => {
+      this.logger.error(`Demo cleanup failed: ${e}`);
+    });
   }
 
   private async executeAsync() {
     this.logger.verbose('Executing demo cleanup');
-    await this.imagesService.deleteAll(true);
+    ThrowIfFailed(await this.imagesService.deleteAll(true));
   }
 }

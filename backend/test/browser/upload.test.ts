@@ -79,7 +79,7 @@ for (const [count, message] of [
     const file = await imageFile('slow.png');
     await paste(page, Array(count).fill(file));
     await expect(
-      page.getByRole('heading', { name: 'Processing' }),
+      page.getByRole('heading', { name: 'Uploading…' }),
     ).toBeVisible();
 
     await page.getByRole('button', { name: 'Gallery' }).click();

@@ -1,12 +1,13 @@
 <div class="content-border">
   <div class="centered">
     @if (results.length < total) {
-      <h1>Processing</h1>
+      <h1>Uploading…</h1>
       @if (total > 1) {
         <p>
           Image {{ results.length + 1 }} of {{ total }}
           @if (waiting) {
-            <br />Waiting, the server only takes so many per minute
+            <br />Upload limit reached. Retrying automatically after
+            {{ retrySeconds }} seconds.
           }
         </p>
       }

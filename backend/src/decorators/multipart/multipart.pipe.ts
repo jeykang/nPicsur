@@ -17,7 +17,8 @@ export class MultiPartPipe implements PipeTransform {
   async transform({ request, data }: { data: any; request: FastifyRequest }) {
     const filesLimit = typeof data === 'number' ? data : undefined;
 
-    if (!request.isMultipart()) throw Fail(FT.UsrValidation, 'Invalid files');
+    if (!request.isMultipart())
+      throw Fail(FT.UsrValidation, 'Upload the image as multipart/form-data');
 
     const files = request.files({
       limits: this.multipartConfigService.getLimits(filesLimit),

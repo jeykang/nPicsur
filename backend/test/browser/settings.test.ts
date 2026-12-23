@@ -180,7 +180,7 @@ test('does not save a role that could not be loaded', async ({
     route.fulfill({ status: 503 }),
   );
   await page.goto('settings/roles/edit/user');
-  await expectMessage(page, 'The server cannot be reached');
+  await expectMessage(page, 'The server is unavailable. Try again later');
   await expect(page.getByRole('button', { name: 'SAVE' })).toBeDisabled();
 });
 

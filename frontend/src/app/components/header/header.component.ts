@@ -96,7 +96,6 @@ export class HeaderComponent implements OnInit {
   public canLogIn = false;
   public canAccessSettings = false;
   public canUpload = false;
-  public canRegister = false;
   public canViewGallery = false;
   public canManageImages = false;
 
@@ -138,7 +137,6 @@ export class HeaderComponent implements OnInit {
       this.canLogIn = permissions.includes(Permission.UserLogin);
       this.canAccessSettings = permissions.includes(Permission.Settings);
       this.canUpload = permissions.includes(Permission.ImageUpload);
-      this.canRegister = permissions.includes(Permission.UserRegister);
       this.canViewGallery = permissions.includes(Permission.GalleryView);
       this.canManageImages = permissions.includes(Permission.ImageManage);
 

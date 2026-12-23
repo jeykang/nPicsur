@@ -232,6 +232,14 @@ export class ImageManagerService {
     const effectiveOptions = this.getEffectiveOptions(options);
     const converted_key = this.getConvertHash(fileType, effectiveOptions);
 
+    // Nothing to convert, serve the master as it is. Nobody has to wait for
+    // others who want the same then.
+    if (Object.keys(effectiveOptions).length === 0) {
+      const isStoredAs = await this.isStoredAs(imageId, targetFileType);
+      if (HasFailed(isStoredAs)) return isStoredAs;
+      if (isStoredAs) return this.getMaster(imageId);
+    }
+
     return MutexFallBack(
       `${imageId}-${converted_key}`,
       () => {
@@ -245,17 +253,6 @@ export class ImageManagerService {
         if (HasFailed(sourceFileType)) {
           if (masterImage.data instanceof Readable) masterImage.data.destroy();
           return sourceFileType;
-        }
-
-        // Nothing to convert, serve the master as it is instead of storing
-        // another copy of it. A still WebP is as much a .webp as an animated
-        // one is.
-        if (
-          FileType2Ext(sourceFileType.identifier) ===
-            FileType2Ext(targetFileType.identifier) &&
-          Object.keys(effectiveOptions).length === 0
-        ) {
-          return masterImage;
         }
 
         const masterData = await ReadImageData(masterImage);
@@ -282,25 +279,40 @@ export class ImageManagerService {
           } in ${Date.now() - startTime}ms`,
         );
 
-        // Don't let a single image collect an unlimited amount of cached
-        // versions, when it has plenty they are made but not kept
-        const cached = await this.imageFilesService.countDerivatives(imageId);
-        if (HasFailed(cached)) return cached;
-        if (cached >= MaxDerivativesPerImage) {
-          return {
-            filetype: convertResult.filetype,
-            data: convertResult.image,
-            size: convertResult.image.length,
-          };
-        }
-
-        return await this.imageFilesService.addDerivative(
+        const added = await this.imageFilesService.addDerivative(
           imageId,
           converted_key,
           convertResult.filetype,
           convertResult.image,
         );
+        if (HasFailed(added)) return added;
+
+        // Don't let a single image collect an unlimited amount of them. The
+        // new one is fine when this fails, the next one tries again.
+        const trimmed = await this.imageFilesService.trimDerivatives(
+          imageId,
+          MaxDerivativesPerImage,
+        );
+        if (HasFailed(trimmed)) {
+          trimmed.print(this.logger, { prefix: 'Removing old conversions:' });
+        }
+
+        return added;
       },
+    );
+  }
+
+  // A still WebP is as much a .webp as an animated one is
+  private async isStoredAs(
+    imageId: string,
+    fileType: FileType,
+  ): AsyncFailable<boolean> {
+    const stored = await this.getFileMimes(imageId);
+    if (HasFailed(stored)) return stored;
+    const master = ParseFileType(stored[ImageEntryVariant.MASTER]);
+    return (
+      !HasFailed(master) &&
+      FileType2Ext(master.identifier) === FileType2Ext(fileType.identifier)
     );
   }
 

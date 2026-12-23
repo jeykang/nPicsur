@@ -4,6 +4,7 @@ import type { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { ImageEntryVariant } from 'picsur-shared/dist/dto/image-entry-variant.enum';
 import { FileType2Mime } from 'picsur-shared/dist/dto/mimes.dto';
+import { ServerSetting } from 'picsur-shared/dist/dto/server-settings.dto';
 import { ExternalStorageDriver } from 'picsur-shared/dist/dto/storage-driver.enum';
 import {
   AsyncFailable,
@@ -12,12 +13,13 @@ import {
   HasFailed,
 } from 'picsur-shared/dist/types/failable';
 import { QueryFailedError, Repository } from 'typeorm';
+import { GetServerSettingDuration } from '../../config/server-settings.js';
 import { EImageDerivativeBackend } from '../../database/entities/images/image-derivative.entity.js';
 import { EImageFileBackend } from '../../database/entities/images/image-file.entity.js';
 import { ExternalStorage } from '../external-storage/external-storage.js';
 import { ExternalStorageService } from '../external-storage/external-storage.service.js';
 
-const A_DAY_IN_SECONDS = 24 * 60 * 60;
+const A_DAY = 24 * 60 * 60 * 1000;
 
 // An image file or derivative together with its data, wherever it is stored.
 // Data in a bucket or a directory is read while it is used, like while it is
@@ -211,12 +213,14 @@ export class ImageFileDBService {
     }
     if (!derivative) return null;
 
-    // Keep track of when it was last read with a precision of a day, so
-    // not every view has to write to the database. Only the timestamp is
-    // written, saving the entity would write the whole image again. Done
-    // first, as nothing may fail anymore once its data is being read.
-    const yesterday = new Date(Date.now() - A_DAY_IN_SECONDS * 1000);
-    if (derivative.last_read < yesterday) {
+    // Keep track of when it was last read, but not of every view, so those do
+    // not all have to write to the database. Only the timestamp is written,
+    // saving the entity would write the whole image again. Done first, as
+    // nothing may fail anymore once its data is being read.
+    if (
+      Date.now() - derivative.last_read.getTime() >
+      this.lastReadPrecision()
+    ) {
       try {
         await this.imageDerivativeRepo.update(
           { image_id: imageId, key },
@@ -251,11 +255,28 @@ export class ImageFileDBService {
     return loaded;
   }
 
-  public async countDerivatives(imageId: string): AsyncFailable<number> {
+  // Removes the converted versions of an image that were not used for longest,
+  // when there are more than this many
+  public async trimDerivatives(
+    imageId: string,
+    keep: number,
+  ): AsyncFailable<true> {
     try {
-      return await this.imageDerivativeRepo.count({
-        where: { image_id: imageId },
-      });
+      const unused = this.imageDerivativeRepo
+        .createQueryBuilder('candidate')
+        .select('candidate._id')
+        .where('candidate.image_id = :imageId')
+        .orderBy('candidate.last_read', 'DESC')
+        .addOrderBy('candidate._id', 'DESC')
+        .offset(keep);
+      const result = await this.imageDerivativeRepo
+        .createQueryBuilder()
+        .delete()
+        .where(`_id IN (${unused.getQuery()})`, { imageId })
+        .returning(['storage', 'storage_key'])
+        .execute();
+      await this.deleteStored(result.raw);
+      return true;
     } catch (e) {
       return Fail(FT.Database, e);
     }
@@ -315,6 +336,16 @@ export class ImageFileDBService {
         });
       }
     }
+  }
+
+  // How far, in milliseconds, the time a converted version was last read may
+  // be behind. A day, unless those that are not used get removed so soon that
+  // this would remove versions that are.
+  private lastReadPrecision(): number {
+    const removeAfter = GetServerSettingDuration(
+      ServerSetting.RemoveDerivativesAfter,
+    );
+    return removeAfter === 0 ? A_DAY : Math.min(A_DAY, removeAfter / 7);
   }
 
   // Writes image data to where new data goes, and returns what the row should

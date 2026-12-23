@@ -19,6 +19,7 @@ import {
   expectSuccess,
 } from './helpers/client.js';
 import { makeJpeg, makePng } from './helpers/images.js';
+import { update } from './helpers/settings.js';
 
 const env = inject('serverEnv');
 const target = env['PICSUR_STORAGE_DRIVER'] ?? 'database';
@@ -293,7 +294,54 @@ describe('image storage', () => {
       expect(res.status).toBe(200);
       expect((await sharp(res.body).metadata()).width).toBe(width);
     }
-    expect(await derivativeRows(id)).toHaveLength(50);
+    const keys = async () => (await derivativeRows(id)).map((row) => row.key);
+    const kept = await keys();
+    expect(kept).toHaveLength(50);
+
+    // Those made last are the ones that are kept
+    await Client.guest().get(`/i/${id}.png?width=55`);
+    expect((await keys()).sort()).toEqual(kept.sort());
+    await Client.guest().get(`/i/${id}.png?width=1`);
+    const now = await keys();
+    expect(now).toHaveLength(50);
+    expect(now.filter((key) => !kept.includes(key))).toHaveLength(1);
+
+    // Nothing is left of the others, besides the image itself
+    if (s3IsTarget) expect(await objectKeys(id)).toHaveLength(51);
+    if (diskIsTarget && diskConfigured) {
+      expect(await diskFiles(id)).toHaveLength(51);
+    }
+  });
+
+  it('knows which converted versions are in use when others are removed soon', async () => {
+    const { id } = await client.uploadOk(await makePng());
+    const view = () => Client.guest().get(`/i/${id}.webp`);
+    const minutesAgo = async () => {
+      const { rows } = await db.query(
+        `SELECT EXTRACT(EPOCH FROM now() - last_read) / 60 AS minutes
+           FROM e_image_derivative_backend WHERE image_id = $1`,
+        [id],
+      );
+      return Math.round(Number(rows[0].minutes));
+    };
+    await view();
+    await db.query(
+      `UPDATE e_image_derivative_backend
+          SET last_read = now() - interval '20 minutes' WHERE image_id = $1`,
+      [id],
+    );
+
+    // They are removed after a week, so once a day is enough
+    await view();
+    expect(await minutesAgo()).toBe(20);
+
+    expectSuccess(await update(client, { remove_derivatives_after: '1h' }));
+    try {
+      await view();
+      expect(await minutesAgo()).toBe(0);
+    } finally {
+      expectSuccess(await update(client, { remove_derivatives_after: null }));
+    }
   });
 
   it('deletes the stored data along with the image', async () => {

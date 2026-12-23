@@ -89,6 +89,6 @@ export class SettingsShareXComponent implements OnInit {
       'application/json',
     );
 
-    this.errorService.success('Exported ShareX config');
+    this.errorService.success('ShareX configuration exported');
   }
 }

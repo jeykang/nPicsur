@@ -46,11 +46,14 @@ export class ApiKeyCreatedDialogComponent {
   async copy() {
     if (!(await this.clipboard.copy(this.data.key))) {
       return this.errorService.showFailure(
-        Fail(FT.Internal, 'Failed to copy the API key to the clipboard'),
+        Fail(
+          FT.Internal,
+          'Couldn’t copy the key. Select it and copy it manually',
+        ),
         this.logger,
       );
     }
-    this.errorService.success('API key copied to the clipboard');
+    this.errorService.success('API key copied');
   }
 
   close() {

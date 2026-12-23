@@ -34,11 +34,13 @@ test('creates, renames and deletes an API key', async ({
 }) => {
   const dialog = page.getByRole('dialog');
   const name = page.getByRole('textbox', { name: 'Name' });
-  const deleteButton = page.getByRole('button', { name: 'Delete phone' });
+  const deleteButton = page.getByRole('button', {
+    name: 'Delete API key phone',
+  });
 
   await logIn(page, user.client);
   await page.goto('settings/apikeys');
-  await page.getByRole('button', { name: 'Add an API key' }).click();
+  await page.getByRole('button', { name: 'Create an API key' }).click();
   const key = await dialog
     .getByRole('textbox', { name: 'API key' })
     .inputValue();
@@ -89,7 +91,7 @@ test('exports a ShareX configuration', async ({ page, user }) => {
   await logIn(page, user.client);
   await page.goto('settings/sharex');
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'EXPORT CONFIG' }).click();
+  await page.getByRole('button', { name: 'EXPORT CONFIGURATION' }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('Picsur-ShareX-target.sxcu');
 

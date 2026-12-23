@@ -57,6 +57,8 @@ export class UploadComponent implements OnInit {
     return this.fileControl.valueChanges.subscribe((file) => {
       if (!file) return;
       const files = Array.isArray(file) ? file : [file];
+      // Like when dropping an empty folder
+      if (files.length === 0) return;
       const metadata: ProcessingViewMeta = new ProcessingViewMeta(files);
       this.router.navigate(['/processing'], { state: metadata });
     });

@@ -1,6 +1,6 @@
 //! The "Quite OK Image" format, following the specification at
-//! <https://qoiformat.org/qoi-specification.pdf>. Picsur stores the master copy
-//! of every still image this way.
+//! <https://qoiformat.org/qoi-specification.pdf>. Picsur stores still images
+//! this way when it does not keep the file that was uploaded.
 
 use super::{bytes, check_writable, is_valid_size};
 use crate::Result;

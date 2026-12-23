@@ -135,6 +135,29 @@ describe('api keys', () => {
     expect(info.last_used).not.toBeNull();
   });
 
+  // When a key was last used is saved in the background. It used to be able to
+  // take the whole server down.
+  it('can be deleted while they are being used', async () => {
+    const { client } = await createUser(admin);
+    for (let round = 0; round < 3; round++) {
+      const key = expectSuccess(await client.post('/api/apikeys/create'));
+      const viaKey = Client.withApiKey(key.key);
+      let deleted = false;
+      const requests = Array.from({ length: 40 }, async () => {
+        while (!deleted) await viaKey.get('/api/user/me/permissions');
+      });
+      await new Promise((r) => setTimeout(r, 100));
+      expectSuccess(await client.post('/api/apikeys/delete', { id: key.id }));
+      deleted = true;
+      await Promise.all(requests);
+    }
+
+    const list = expectSuccess(
+      await client.post('/api/apikeys/list', { count: 10, page: 0 }),
+    );
+    expect(list.total).toBe(0);
+  });
+
   it("hides other users' keys", async () => {
     const alice = await createUser(admin);
     const bob = await createUser(admin);

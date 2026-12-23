@@ -11,7 +11,12 @@ import { UserAdminService } from '../../../../services/api/user-admin.service';
 import { Logger } from '../../../../services/logger/logger.service';
 import { ErrorService } from '../../../../util/error-manager/error.service';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
+import {
+  MatFormField,
+  MatLabel,
+  MatHint,
+  MatError,
+} from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { ValuesPickerComponent } from '../../../../components/values-picker/values-picker.component';
 import { MatChipListbox, MatChip } from '@angular/material/chips';
@@ -32,6 +37,7 @@ enum EditMode {
     FormsModule,
     MatFormField,
     MatLabel,
+    MatHint,
     MatInput,
     MatError,
     ValuesPickerComponent,

@@ -15,11 +15,11 @@ export const CreateRoleNameError = (
     case 'required':
       return 'Role name is required';
     case 'minlength':
-      return 'Role name is too short';
+      return 'Use at least 4 characters';
     case 'maxlength':
-      return 'Role name is too long';
+      return 'Use no more than 32 characters';
     case 'pattern':
-      return 'Role name can only contain letters and numbers';
+      return 'Use only A–Z, a–z, and 0–9';
     default:
       return 'Invalid role name';
   }

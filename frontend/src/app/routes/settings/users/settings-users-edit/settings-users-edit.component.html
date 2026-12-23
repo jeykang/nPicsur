@@ -41,6 +41,9 @@
           name="password"
           [required]="adding"
         />
+        @if (editing) {
+          <mat-hint>Leave blank to keep the current password</mat-hint>
+        }
         @if (model.password.errors) {
           <mat-error>
             {{ model.passwordError }}
@@ -81,7 +84,7 @@
   <div class="row">
     <div class="col-12 py-4">
       <button mat-raised-button type="submit" color="primary">
-        {{ editing ? 'UPDATE' : 'ADD' }}
+        {{ editing ? 'SAVE' : 'ADD USER' }}
       </button>
 
       <button

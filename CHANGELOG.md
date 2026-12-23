@@ -25,6 +25,7 @@
 - Leaving the page during an upload no longer brings you back to it.
 - The browser's Back button shows the previous page of the gallery and of albums.
 - Page buttons match the number of results after a search.
+- Screen readers say what icon buttons do, for example in the header, on the image page, and in the tables of users and roles. They used to announce many of them only as "button".
 - Removing the last image on a page of an album shows the page before it instead of an empty album.
 - **My images** is only shown to users who have permission to manage images.
 - The API keys page no longer lists the keys of all users when it loads slowly for an admin.

@@ -4,12 +4,16 @@ import { makePng } from '../e2e/helpers/images.js';
 import { expect, test } from './fixtures.js';
 import { logIn } from './helpers.js';
 
-// Visits each path, and expects its heading and no errors in the console
+// Visits each path, and expects its heading, no errors in the console, and a
+// name for every button
 async function openPages(page: Page, pages: Record<string, string>) {
   const errors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  // Screen readers only say "button" for these: a tooltip is a description, not
+  // a name. A failure lists their text, which is the name of their icon.
+  const nameless = page.getByRole('button', { name: /^\s*$/ });
   for (const [path, heading] of Object.entries(pages)) {
     await test.step(`open /${path}`, async () => {
       await page.goto(path);
@@ -18,6 +22,7 @@ async function openPages(page: Page, pages: Record<string, string>) {
       ).toBeVisible();
       await page.waitForLoadState('networkidle');
       expect(errors).toEqual([]);
+      await expect(nameless).toHaveText([]);
     });
   }
 }
@@ -54,6 +59,8 @@ test('opens every page for a guest', async ({ page, user, changeRole }) => {
 });
 
 test('opens every page for a user', async ({ page, user }) => {
+  // So that the table of API keys has a row, with a button in it
+  expectSuccess(await user.client.post('/api/apikeys/create', {}));
   await logIn(page, user.client);
   await openPages(page, {
     '': 'Upload images',

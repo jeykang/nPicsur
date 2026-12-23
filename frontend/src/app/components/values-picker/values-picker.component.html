@@ -9,7 +9,10 @@
       >
         {{ valueMapper(item) }}
         @if (!isDisabled(item)) {
-          <button matChipRemove>
+          <button
+            matChipRemove
+            [attr.aria-label]="'Remove ' + valueMapper(item)"
+          >
             <mat-icon fontSet="material-icons-outlined">cancel</mat-icon>
           </button>
         }

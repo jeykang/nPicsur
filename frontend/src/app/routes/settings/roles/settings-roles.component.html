@@ -36,19 +36,21 @@
     <mat-header-cell *matHeaderCellDef>Actions</mat-header-cell>
     <mat-cell *matCellDef="let role">
       @if (!isImmutable(role)) {
-        <button mat-icon-button (click)="editRole(role)">
-          <mat-icon fontSet="material-icons-outlined" aria-label="Edit">
-            edit
-          </mat-icon>
+        <button
+          mat-icon-button
+          [attr.aria-label]="'Edit ' + role.name"
+          (click)="editRole(role)"
+        >
+          <mat-icon fontSet="material-icons-outlined">edit</mat-icon>
         </button>
       }
       @if (!isSystem(role)) {
-        <button mat-icon-button (click)="deleteRole(role)">
-          <mat-icon
-            fontSet="material-icons-outlined"
-            class="icon-red"
-            aria-label="Delete"
-          >
+        <button
+          mat-icon-button
+          [attr.aria-label]="'Delete ' + role.name"
+          (click)="deleteRole(role)"
+        >
+          <mat-icon fontSet="material-icons-outlined" class="icon-red">
             delete
           </mat-icon>
         </button>

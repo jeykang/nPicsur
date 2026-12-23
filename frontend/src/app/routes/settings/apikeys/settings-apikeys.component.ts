@@ -152,8 +152,12 @@ export class SettingsApiKeysComponent implements OnInit {
     }
   }
 
-  async updateKeyName(name: string, apikeyID: string) {
-    const result = await this.apikeysService.updateApiKey(apikeyID, name);
+  async updateKeyName(name: string, apikey: EApiKey) {
+    // The button that deletes it is named after it. Doing this after the
+    // request would undo what was typed in the meantime.
+    apikey.name = name;
+
+    const result = await this.apikeysService.updateApiKey(apikey.id, name);
 
     if (HasFailed(result))
       return this.errorService.showFailure(result, this.logger);

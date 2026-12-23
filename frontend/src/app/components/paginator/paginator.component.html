@@ -1,9 +1,19 @@
 @if (showFirstLast) {
-  <button mat-icon-button (click)="changePage(1)" [disabled]="page <= 1">
+  <button
+    mat-icon-button
+    aria-label="First page"
+    (click)="changePage(1)"
+    [disabled]="page <= 1"
+  >
     <mat-icon>first_page</mat-icon>
   </button>
 }
-<button mat-icon-button (click)="changePage(page - 1)" [disabled]="page <= 1">
+<button
+  mat-icon-button
+  aria-label="Previous page"
+  (click)="changePage(page - 1)"
+  [disabled]="page <= 1"
+>
   <mat-icon>chevron_left</mat-icon>
 </button>
 
@@ -41,6 +51,7 @@
 
 <button
   mat-icon-button
+  aria-label="Next page"
   (click)="changePage(page + 1)"
   [disabled]="page >= totalPages"
 >
@@ -49,6 +60,7 @@
 @if (showFirstLast) {
   <button
     mat-icon-button
+    aria-label="Last page"
     (click)="changePage(totalPages)"
     [disabled]="page >= totalPages"
   >

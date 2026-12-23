@@ -1,28 +1,54 @@
 <speed-dial
+  aria-label="Show image actions"
   icon="menu"
   icon-hover="download"
   tooltip="Download the image"
   [open-on-hover]="true"
   (main-click)="download()"
 >
-  <button mat-mini-fab matTooltip="Share image" (click)="share()">
+  <button
+    mat-mini-fab
+    matTooltip="Share image"
+    aria-label="Share image"
+    (click)="share()"
+  >
     <mat-icon fontSet="material-icons-outlined"> share </mat-icon>
   </button>
-  <button mat-mini-fab matTooltip="Customize image" (click)="customize()">
+  <button
+    mat-mini-fab
+    matTooltip="Customize image"
+    aria-label="Customize image"
+    (click)="customize()"
+  >
     <mat-icon fontSet="material-icons-outlined"> tune </mat-icon>
   </button>
   @if (canAddToAlbum) {
-    <button mat-mini-fab matTooltip="Add to an album" (click)="addToAlbum()">
+    <button
+      mat-mini-fab
+      matTooltip="Add to an album"
+      aria-label="Add to an album"
+      (click)="addToAlbum()"
+    >
       <mat-icon fontSet="material-icons-outlined"> photo_album </mat-icon>
     </button>
   }
   @if (canManage) {
-    <button mat-mini-fab matTooltip="Edit image" (click)="editImage()">
+    <button
+      mat-mini-fab
+      matTooltip="Edit image"
+      aria-label="Edit image"
+      (click)="editImage()"
+    >
       <mat-icon fontSet="material-icons-outlined"> edit </mat-icon>
     </button>
   }
   @if (canManage) {
-    <button mat-mini-fab matTooltip="Delete image" (click)="deleteImage()">
+    <button
+      mat-mini-fab
+      matTooltip="Delete image"
+      aria-label="Delete image"
+      (click)="deleteImage()"
+    >
       <mat-icon fontSet="material-icons-outlined"> delete </mat-icon>
     </button>
   }

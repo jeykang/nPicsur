@@ -16,17 +16,21 @@ import { MatIcon } from '@angular/material/icon';
   selector: 'speed-dial',
   templateUrl: './speed-dial.component.html',
   animations: [SpeedDialAnimation],
+  // The label names the button inside, not this element
+  host: { '[attr.aria-label]': 'null' },
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MatFabButton, MatTooltip, MatIcon],
 })
 export class SpeedDialComponent {
-  @Input('aria-label') ariaLabel = 'Floating action button';
+  // The main button first opens the options. Once they are open it does what
+  // the tooltip says, and is named after that.
+  @Input({ alias: 'aria-label', required: true }) ariaLabel: string;
 
   @Input('icon') icon = 'add';
   @Input('icon-hover') iconHover = 'close';
   @Input('color') color = 'primary';
   @Input('open-on-hover') openOnHover = false;
-  @Input('tooltip') tooltip: string;
+  @Input({ required: true }) tooltip: string;
 
   @Output('main-click') clickEmitter = new Subject<void>();
 

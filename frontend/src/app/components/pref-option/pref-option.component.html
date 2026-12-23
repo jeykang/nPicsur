@@ -8,7 +8,12 @@
         }
       </mat-select>
       @if (helpText !== '') {
-        <button mat-icon-button matSuffix (click)="tooltip.show()">
+        <button
+          mat-icon-button
+          matSuffix
+          [attr.aria-label]="'Help for ' + name"
+          (click)="tooltip.show()"
+        >
           <mat-icon
             fontSet="material-icons-outlined"
             #tooltip="matTooltip"
@@ -35,7 +40,12 @@
       />
       <!-- show tooltip on press -->
       @if (helpText !== '') {
-        <button mat-icon-button matSuffix (click)="tooltip.show()">
+        <button
+          mat-icon-button
+          matSuffix
+          [attr.aria-label]="'Help for ' + name"
+          (click)="tooltip.show()"
+        >
           <mat-icon
             matSuffix
             fontSet="material-icons-outlined"
@@ -66,7 +76,12 @@
         [formControl]="formControl"
       />
       @if (helpText !== '') {
-        <button mat-icon-button matSuffix (click)="tooltip.show()">
+        <button
+          mat-icon-button
+          matSuffix
+          [attr.aria-label]="'Help for ' + name"
+          (click)="tooltip.show()"
+        >
           <mat-icon
             matSuffix
             fontSet="material-icons-outlined"
@@ -95,7 +110,12 @@
         <mat-option [value]="true">Yes</mat-option>
       </mat-select>
       @if (helpText !== '') {
-        <button mat-icon-button matSuffix (click)="tooltip.show()">
+        <button
+          mat-icon-button
+          matSuffix
+          [attr.aria-label]="'Help for ' + name"
+          (click)="tooltip.show()"
+        >
           <mat-icon
             fontSet="material-icons-outlined"
             #tooltip="matTooltip"

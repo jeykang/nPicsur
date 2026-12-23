@@ -391,6 +391,12 @@ describe('image storage', () => {
     );
     expect((await Client.guest().get(`/i/${id}.png`)).status).toBe(200);
 
+    // Must not go ahead and delete them
+    const misspelt = await cli(['images', 'delete-orphaned', '--dryrun']);
+    expect(misspelt.code).toBe(1);
+    expect(misspelt.output).toContain("Unknown option '--dryrun'");
+    expect((await Client.guest().get(`/i/${id}.png`)).status).toBe(200);
+
     const run = await cli(['images', 'delete-orphaned']);
     expect(run.code, run.output).toBe(0);
     expect(run.output).toContain('Deleted 1 images');

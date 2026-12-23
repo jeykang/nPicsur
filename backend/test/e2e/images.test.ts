@@ -765,12 +765,16 @@ describe('caching', () => {
     const { id, short_id } = await user.client.uploadOk(png);
     const path = `/i/${id}.png`;
     const etag = (await get(path)).headers.get('etag')!;
+    expect((await get(`/i/${id}.webp`)).status).toBe(200);
     await db.query(
       'UPDATE e_image_backend SET expires_at = now() WHERE id = $1',
       [id],
     );
     for (const token of [id, short_id]) {
       const url = `/i/${token}.png`;
+      expect((await get(url)).status).toBe(404);
+      // This converted version is still stored
+      expect((await get(`/i/${token}.webp`)).status).toBe(404);
       expect((await get(url, { 'If-None-Match': etag })).status).toBe(404);
       expect((await Client.guest().head(url)).status).toBe(404);
       expectFailure(await get(`/i/meta/${token}`), 404, 'notfound');

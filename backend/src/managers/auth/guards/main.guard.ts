@@ -11,7 +11,7 @@ import {
   ThrowIfFailed,
 } from 'picsur-shared/dist/types/failable';
 import { makeUnique } from 'picsur-shared/dist/util/unique';
-import { UserDbService } from '../../../collections/user-db/user-db.service.js';
+import { Requester } from '../../../collections/user-db/user-db.service.js';
 import { SessionUserSchema } from '../../../models/transformers/user.transformer.js';
 import { Permissions } from '../../../models/constants/permissions.const.js';
 import { isPermissionsArray } from '../../../models/validators/permissions.validator.js';
@@ -24,10 +24,7 @@ import { isPermissionsArray } from '../../../models/validators/permissions.valid
 export class MainAuthGuard extends AuthGuard(['apikey', 'jwt', 'guest']) {
   private readonly logger = new Logger(MainAuthGuard.name);
 
-  constructor(
-    private readonly reflector: Reflector,
-    private readonly usersService: UserDbService,
-  ) {
+  constructor(private readonly reflector: Reflector) {
     super();
   }
 
@@ -42,7 +39,9 @@ export class MainAuthGuard extends AuthGuard(['apikey', 'jwt', 'guest']) {
       );
     }
 
-    const unsafeUser: EUser = context.switchToHttp().getRequest().user;
+    // The authenticators find the user together with the permissions they have
+    const { user: unsafeUser, permissions: userPermissions }: Requester =
+      context.switchToHttp().getRequest().user;
 
     const user = ThrowIfFailed(await this.validateUser(unsafeUser));
 
@@ -62,12 +61,6 @@ export class MainAuthGuard extends AuthGuard(['apikey', 'jwt', 'guest']) {
         undefined,
         'Fetching route permission failed: ' + permissions.getReason(),
       );
-    }
-
-    // These are the permissions the user has
-    const userPermissions = await this.usersService.getPermissions(user.id);
-    if (HasFailed(userPermissions)) {
-      throw userPermissions;
     }
 
     context.switchToHttp().getRequest().userPermissions = userPermissions;

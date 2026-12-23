@@ -47,6 +47,7 @@
 
 - Images are sent to any number of viewers at once when they need no conversion. Viewers used to wait for each other.
 - The image page asks for one of a few sizes instead of the exact width of the window, so more visitors share a converted version. When an image has 50 converted versions, a new one replaces the one that was unused the longest. New ones used to be converted again for every request.
+- Showing an image that is already converted takes two database queries, or three with an API key, instead of five to eight. Picsur needs about half the processor time for it, and Postgres about a third less. Changes to users, roles, and permissions still take effect on the next request.
 - Image conversion workers start and convert faster. They stop after 30 seconds without conversions. When a new one has to start first, a 100 px thumbnail of a Full HD PNG takes about 60 ms instead of 220 ms. Thumbnails of a 12 MP photo uploaded as HEIC or AVIF, which Picsur stores as QOI, take about 30% less time, and thumbnails of JPEG and PNG images about 5% less. These times, and the memory use below, were measured on 4 CPU cores, but not with the Docker image's own build of libvips, so they can differ there.
 
 ### Lighter

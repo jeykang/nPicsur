@@ -2,14 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import type { IncomingHttpHeaders } from 'node:http';
 import { Strategy } from 'passport-strategy';
-import { EUser } from 'picsur-shared/dist/entities/user.entity';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
 import { IsApiKey } from 'picsur-shared/dist/validators/api-key.validator';
 import { ApiKeyDbService } from '../../../collections/apikey-db/apikey-db.service.js';
-import {
-  SessionUserSchema,
-  toSessionUser,
-} from '../../../models/transformers/user.transformer.js';
+import { Requester } from '../../../collections/user-db/user-db.service.js';
+import { SessionUserSchema } from '../../../models/transformers/user.transformer.js';
 
 const ApiKeyPrefix = 'Api-Key ';
 
@@ -23,7 +20,7 @@ export function UsesApiKey(req: { headers: IncomingHttpHeaders }): boolean {
 class ApiKeyPassportStrategy extends Strategy {
   // Overridden by the nest implementation below
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async validate(apikey: string): Promise<EUser | false> {
+  async validate(apikey: string): Promise<Requester | false> {
     return false;
   }
 
@@ -34,7 +31,7 @@ class ApiKeyPassportStrategy extends Strategy {
     }
 
     this.validate(header.slice(ApiKeyPrefix.length))
-      .then((user) => (user ? this.success(user) : this.fail(401)))
+      .then((found) => (found ? this.success(found) : this.fail(401)))
       .catch((e) => this.error(e));
   }
 }
@@ -50,26 +47,23 @@ export class ApiKeyStrategy extends PassportStrategy(
     super();
   }
 
-  override async validate(apikey: string): Promise<EUser | false> {
+  override async validate(apikey: string): Promise<Requester | false> {
     if (!IsApiKey().safeParse(apikey).success) {
       this.logger.warn('Invalid apikey format');
       return false;
     }
 
-    const apikeyResult = await this.apikeyDB.resolve(apikey);
-    if (HasFailed(apikeyResult)) {
+    const requester = await this.apikeyDB.resolve(apikey);
+    if (HasFailed(requester)) {
       this.logger.warn('Invalid apikey');
       return false;
     }
 
-    const user = toSessionUser(apikeyResult.user);
-
-    const userValidation = SessionUserSchema.safeParse(user);
-    if (!userValidation.success) {
-      this.logger.error('Invalid user: ' + JSON.stringify(user));
+    if (!SessionUserSchema.safeParse(requester.user).success) {
+      this.logger.error('Invalid user: ' + JSON.stringify(requester.user));
       return false;
     }
 
-    return userValidation.data;
+    return requester;
   }
 }

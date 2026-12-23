@@ -2,15 +2,16 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy as JwtPassportStrategy } from 'passport-jwt';
 import { JwtDataSchema } from 'picsur-shared/dist/dto/jwt.dto';
-import { EUser } from 'picsur-shared/dist/entities/user.entity';
 import {
   FT,
   HasFailed,
   ThrowIfFailed,
 } from 'picsur-shared/dist/types/failable';
-import { UserDbService } from '../../../collections/user-db/user-db.service.js';
+import {
+  Requester,
+  UserDbService,
+} from '../../../collections/user-db/user-db.service.js';
 import { JwtAlgorithm } from '../../../config/late/jwt.config.service.js';
-import { toSessionUser } from '../../../models/transformers/user.transformer.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(JwtPassportStrategy, 'jwt') {
@@ -29,19 +30,20 @@ export class JwtStrategy extends PassportStrategy(JwtPassportStrategy, 'jwt') {
     });
   }
 
-  async validate(payload: any): Promise<EUser | false> {
+  async validate(payload: any): Promise<Requester | false> {
     const result = JwtDataSchema.safeParse(payload);
     if (!result.success) {
       this.logger.error('JWT could not be parsed: ' + result.error);
       return false;
     }
 
-    const found = await this.usersService.findOne(result.data.uid);
+    const found = await this.usersService.findRequester(result.data.uid);
     // The user was deleted, so the token is worth as much as an expired one.
     // Other failures say nothing about the token.
     if (HasFailed(found) && found.getType() === FT.NotFound) return false;
 
-    const user = toSessionUser(ThrowIfFailed(found));
+    const requester = ThrowIfFailed(found);
+    const { user } = requester;
     const { generation, iat } = result.data;
     if (generation !== undefined) {
       if (generation !== user.generation) return false;
@@ -50,6 +52,6 @@ export class JwtStrategy extends PassportStrategy(JwtPassportStrategy, 'jwt') {
       // token needs a fresh login after a password change.
       return false;
     }
-    return user;
+    return requester;
   }
 }

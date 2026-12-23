@@ -60,7 +60,10 @@ export class ConversionLimiterService {
 
     entry.count++;
     if (entry.count > this.perClientPerMinute) {
-      return Fail(FT.RateLimit, 'Too many new image conversions, slow down');
+      return Fail(
+        FT.RateLimit,
+        'Image conversion limit reached. Try again in a minute',
+      );
     }
     return true;
   }
@@ -73,7 +76,10 @@ export class ConversionLimiterService {
     }
 
     if (this.queue.length >= MAX_QUEUE) {
-      return Fail(FT.RateLimit, 'The server is busy, try again later');
+      return Fail(
+        FT.RateLimit,
+        'The conversion queue is full. Try again later',
+      );
     }
 
     await new Promise<void>((resolve) => this.queue.push(resolve));

@@ -121,7 +121,7 @@ export class ImageWorker {
     if (stdin === null) return WorkerFailure('Worker is not running');
     const message = this.next(
       timeout,
-      `Conversion took longer than ${timeout}ms, stopped it`,
+      `Stopped the conversion because it took longer than ${timeout} ms`,
     );
     try {
       SendMessage(stdin, conversion, image);

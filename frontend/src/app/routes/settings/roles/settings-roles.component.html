@@ -68,12 +68,8 @@
   [pageSize]="startingPageSize"
   [showFirstLastButtons]="bootstrapService.isNotMobile() | async"
   [hidePageSize]="bootstrapService.isMobile() | async"
-  aria-label="Select page of roles"
+  aria-label="Role pages"
 >
 </mat-paginator>
 
-<fab
-  aria-label="Add a role"
-  (click)="addRole()"
-  tooltip="Create a new role"
-></fab>
+<fab aria-label="Add a role" (click)="addRole()" tooltip="Add a role"></fab>

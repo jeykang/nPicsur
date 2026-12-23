@@ -8,8 +8,8 @@ services:
       # PICSUR_HOST: '0.0.0.0'
       # PICSUR_PORT: 8080
 
-      ## Path Picsur is served under behind a reverse proxy, such as
-      ## https://example.com/picsur/. Defaults to the root.
+      ## For https://example.com/picsur/, set the base path to /picsur.
+      ## The proxy can keep or strip this prefix. The default is /.
       # PICSUR_BASE_PATH: /picsur
 
       PICSUR_DB_HOST: picsur_postgres
@@ -19,7 +19,8 @@ services:
       # PICSUR_DB_DATABASE: picsur
 
       ## Initial admin password. If unset, Picsur generates one on first
-      ## start and prints it in the log.
+      ## start and prints it in the log. Changing this variable later
+      ## does not reset an existing password. Use at most 72 UTF-8 bytes.
       # PICSUR_ADMIN_PASSWORD: CHANGE_ME
 
       ## Signs login tokens. Anyone with this secret can impersonate users.
@@ -33,56 +34,70 @@ services:
       ## Encrypts saved secrets with a key kept outside the database.
       ## If unset, Picsur uses a generated key stored in the database.
       ## Generate a value with: openssl rand -base64 32
-      ## Back up this key separately; encrypted secrets require it.
+      ## Back up this key separately. You need it to recover saved secrets.
       # PICSUR_ENCRYPTION_KEY: CHANGE_ME
 
-      ## Settings -> Server can override the variables below.
-      ## These values apply only when no value is saved there.
+      ## The Docker image enables production mode by default.
+      # PICSUR_PRODUCTION: "true"
 
-      ## Maximum accepted size for uploads in bytes
+      ## Demo mode grants guest uploads and deletes ALL images every
+      ## 300000 ms (5 minutes) by default. Revoke guest upload permission
+      ## manually when you turn demo mode off.
+      # PICSUR_DEMO: "false"
+      # PICSUR_DEMO_INTERVAL: 300000
+
+      ## Settings → Server overrides the variables below. To use an
+      ## environment value, clear the saved value for that setting.
+
+      ## Maximum file size in bytes (128 MB by default)
       # PICSUR_MAX_FILE_SIZE: 128000000
+      ## Maximum lifetime of guest uploads, such as 1d. The default
+      ## of 0 allows uploads without an expiry.
+      # PICSUR_GUEST_UPLOAD_EXPIRY: "0"
 
       ## Proxies trusted to supply client addresses for rate limiting.
-      ## Defaults to loopback and private IPv4 addresses. Accepts true,
+      ## Defaults to IPv4 loopback and private networks. Accepts true,
       ## false, or comma-separated addresses, ranges, and named ranges:
       ## loopback, linklocal, uniquelocal.
       # PICSUR_TRUST_PROXY: "172.16.0.0/12"
 
-      ## Public URL for image links and provider login, including the base
-      ## path if there is one. Defaults to the address in the browser.
+      ## Public URL for image and album links and provider login. Include
+      ## any base path, such as https://example.com/picsur.
       # PICSUR_HOST_OVERRIDE: https://images.example.com
 
-      ## Concurrent conversion limit (default: CPU count) and conversions
-      ## per visitor per minute (default: 120; 0 for no rate limit)
+      ## Concurrent conversions default to the available CPU parallelism.
+      ## The rate limit counts new conversions per client IP per minute.
+      ## Set it to 0 for no rate limit.
       # PICSUR_MAX_CONCURRENT_CONVERSIONS: 4
       # PICSUR_CONVERSION_RATE_LIMIT: 120
-      ## Time and memory limits per conversion (memory in MB)
+      ## Time limit per conversion and additional memory per conversion in MB
+      ## The memory limit requires Linux with readable /proc/self/status.
       # PICSUR_CONVERSION_TIME_LIMIT: 15s
       # PICSUR_CONVERSION_MEMORY_LIMIT: 512
       ## Allow resizing, rotation, and other URL edits
       # PICSUR_ALLOW_EDITING: "true"
-      ## Remove converted versions after this idle period; 0 disables cleanup
+      ## Remove unused conversions after this period. Set 0 to disable cleanup by age.
       # PICSUR_REMOVE_DERIVATIVES_AFTER: 7d
 
-      ## Login expiry after inactivity
+      ## Lifetime of each login token
       # PICSUR_JWT_EXPIRY: 7d
       ## Password hashing cost. Each step doubles hashing time.
       # PICSUR_BCRYPT_STRENGTH: 10
 
-      ## Count visits with Ackee
+      ## Set both values to count visits with Ackee
       # PICSUR_TRACKING_URL: https://ackee.example.com
       # PICSUR_TRACKING_ID: CHANGE_ME
 
       ## Warning: Verbose mode might log sensitive data
       # PICSUR_VERBOSE: "true"
 
-      ## Store images on disk using the volume below. Move existing images
-      ## from Settings -> Server, or run:
+      ## To store images on disk, enable the volume below. After restarting,
+      ## move existing images from Settings → Server or use the CLI.
       ##   docker exec picsur node backend/dist/cli.js storage migrate
       # PICSUR_STORAGE_DRIVER: filesystem
       # PICSUR_STORAGE_PATH: /picsur/images
 
-      ## Or in S3 compatible object storage
+      ## To use S3-compatible storage, choose s3 instead of filesystem.
       # PICSUR_STORAGE_DRIVER: s3
       # PICSUR_S3_BUCKET: picsur
       # PICSUR_S3_REGION: us-east-1
@@ -95,22 +110,24 @@ services:
       # PICSUR_S3_PREFIX: picsur/
 
       ## OpenID Connect login via Authelia, Authentik, Keycloak, etc.
-      ## Register https://<your picsur>/user/oidc as the redirect URI.
+      ## Register the exact redirect URI from Settings → Server, including
+      ## the base path, for example https://example.com/picsur/user/oidc.
       # PICSUR_OIDC_ISSUER: https://auth.example.com
       # PICSUR_OIDC_CLIENT_ID: picsur
       # PICSUR_OIDC_CLIENT_SECRET: CHANGE_ME
-      ## The login button says "Log in with" this
+      ## Provider name shown on the login button
       # PICSUR_OIDC_NAME: Authelia
-      ## Requested scopes; openid is required
+      ## Space-separated scopes must include openid
       # PICSUR_OIDC_SCOPE: openid profile email
       ## Claim used to name new accounts
       # PICSUR_OIDC_USERNAME_CLAIM: preferred_username
-      ## Automatically register users who can log in through the provider
+      ## Allow anyone authorized by the provider to create an account
       # PICSUR_OIDC_AUTO_REGISTER: "false"
       ## Redirect to the provider automatically
       # PICSUR_OIDC_AUTO_LAUNCH: "true"
       ## Disable password login after linking your own account.
-      ## Remove this variable to restore it, unless overridden in settings.
+      ## To restore password login, remove this variable, clear any saved
+      ## override, and run docker compose up -d.
       # PICSUR_PASSWORD_LOGIN: "false"
     ## For storing images in a directory
     # volumes:

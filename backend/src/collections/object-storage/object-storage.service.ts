@@ -442,7 +442,7 @@ function S3ErrorHint(e: unknown): string {
     case 301:
       return '. The bucket is in another region.';
     case 403:
-      return '. Check the access key, and that it may use this bucket.';
+      return '. Check the credentials and their permissions for this bucket.';
     default:
       return '';
   }

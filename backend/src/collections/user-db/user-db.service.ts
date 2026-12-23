@@ -113,7 +113,7 @@ export class UserDbService {
           });
           if (!userToDelete) throw Fail(FT.NotFound, 'User not found');
           if (UndeletableUsersList.includes(userToDelete.username)) {
-            throw Fail(FT.Permission, 'Cannot delete system user');
+            throw Fail(FT.Permission, 'System accounts cannot be deleted');
           }
           const images = await this.imageDB.deleteRowsOfUser(uuid, manager);
           const user = await manager.remove(userToDelete);

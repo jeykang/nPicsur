@@ -1,8 +1,11 @@
 <h1>ShareX configuration</h1>
-<p>Each export creates an API key named “ShareX”.</p>
+<p>
+  Each export includes a new API key named “ShareX”. Keep the file private. To
+  revoke access, delete the key under Settings → API keys.
+</p>
 <div class="row">
   <mat-form-field class="col-12 col-md-4 col-xl-3" appearance="outline">
-    <mat-label>Image format</mat-label>
+    <mat-label>Format of shared image</mat-label>
     <mat-select [(value)]="selectedFormat">
       @for (format of formatOptions; track format) {
         <mat-option [value]="format.key">
@@ -14,7 +17,7 @@
   <mat-form-field class="col-12 col-md-4 col-xl-3" appearance="outline">
     <mat-label>Images expire after</mat-label>
     <mat-select [(value)]="expiresAfter">
-      <mat-option value="default">Your default</mat-option>
+      <mat-option value="default">Use my preference</mat-option>
       @for (option of ExpiryOptions; track option.seconds) {
         <mat-option [value]="option.seconds">{{ option.name }}</mat-option>
       }
@@ -29,7 +32,7 @@
       [disabled]="exporting"
       (click)="onExport()"
     >
-      {{ exporting ? 'EXPORTING...' : 'EXPORT CONFIG' }}
+      {{ exporting ? 'EXPORTING…' : 'EXPORT CONFIGURATION' }}
     </button>
   </div>
 </div>

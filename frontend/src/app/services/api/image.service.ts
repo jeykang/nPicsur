@@ -93,7 +93,7 @@ export class ImageService {
   ): AsyncFailable<ImageListResponse> {
     const userID = await this.userService.snapshot?.id;
     if (userID === undefined) {
-      return Fail(FT.Authentication, 'User not logged in');
+      return Fail(FT.Authentication, 'Log in to see your images');
     }
 
     return await this.ListAllImages(count, page, userID, filters);
@@ -146,7 +146,7 @@ export class ImageService {
     if (result.images.length !== 1) {
       return Fail(
         FT.Unknown,
-        `Image ${image} was not deleted, probably lacking permissions`,
+        'Couldn’t confirm that the image was deleted. Refresh the page to check',
       );
     }
 

@@ -104,8 +104,9 @@ export class SettingsUsersComponent implements OnInit {
 
   public async deleteUser(user: EUser) {
     const pressedButton = await this.dialogService.showDialog({
-      title: `Delete ${user.username}?`,
-      description: 'This also deletes their images and albums.',
+      title: `Delete the account “${user.username}”?`,
+      description:
+        'This permanently deletes the account and all its images and albums.',
       buttons: [
         {
           name: 'cancel',

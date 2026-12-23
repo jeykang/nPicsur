@@ -11,7 +11,7 @@ export const UsrPreferenceHelpText: {
   [key in UsrPreference]: string;
 } = {
   [UsrPreference.KeepOriginal]:
-    'Preserve original files, including metadata such as photo locations.',
+    'Save a separate copy of each new upload. Anyone who can view the image can download the original, including any location data it contains.',
   [UsrPreference.DefaultExpiry]:
-    'Applies to future uploads. You can change each image’s expiry later.',
+    'Applies to future uploads unless you choose a different expiry in ShareX or the API.',
 };

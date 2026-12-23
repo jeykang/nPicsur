@@ -47,7 +47,7 @@ export class ImageWorkerPool implements OnModuleInit, OnApplicationShutdown {
   public onModuleInit() {
     if (existsSync(WorkerPath)) return;
     this.logger.error(
-      'Cannot convert images, build the worker for that with `pnpm build:worker`',
+      'Image worker missing. Run `pnpm build:worker` from the repository root to enable conversions.',
     );
   }
 
@@ -139,7 +139,7 @@ export class ImageWorkerPool implements OnModuleInit, OnApplicationShutdown {
     }
 
     this.logger.verbose(
-      `Worker ${worker.id} started with a ${memoryLimit}MB memory limit`,
+      `Worker ${worker.id} started with a configured memory limit of ${memoryLimit} MB per conversion`,
     );
     return worker;
   }

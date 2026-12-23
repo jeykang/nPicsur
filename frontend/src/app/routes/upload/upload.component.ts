@@ -76,21 +76,25 @@ export class UploadComponent implements OnInit {
   @HostListener('document:paste', ['$event'])
   onPaste(event: ClipboardEvent) {
     const items = event.clipboardData?.items;
-    if (!items) return this.errorService.info('Your clipboard is empty');
+    if (!items)
+      return this.errorService.info(
+        'Couldn’t read the clipboard. Try choosing files',
+      );
 
     const filteredItems = Array.from(items).filter(
       (item) => item.kind === 'file',
     );
 
     if (filteredItems.length === 0)
-      return this.errorService.info(
-        'Your clipboard does not contain any images',
-      );
+      return this.errorService.info('Paste images or choose files to upload');
 
     const blobs = filteredItems.map((item) => item.getAsFile());
     if (blobs.some((blob) => blob === null))
       return this.errorService.showFailure(
-        Fail(FT.Internal, 'Error getting image from clipboard'),
+        Fail(
+          FT.Internal,
+          'Couldn’t read the pasted files. Try choosing them instead',
+        ),
         this.logger,
       );
 

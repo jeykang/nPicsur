@@ -15,7 +15,7 @@ export class DemoManagerService {
 
   public async setupRoles() {
     this.logger.warn(
-      'Modifying roles for demo mode, this will have to be reverted manually',
+      'Demo mode enables guest uploads and periodically deletes all images. Revoke guest upload permission manually after disabling demo mode.',
     );
     // Could be done manually, but this makes settup up a demo instance quicker
     this.rolesService.addPermissions('guest', [Permission.ImageUpload]);

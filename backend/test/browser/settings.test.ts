@@ -19,10 +19,10 @@ test('keeps preferences', async ({ page, user }) => {
   // Wait for preferences to reload once the user is known, otherwise that
   // reload closes an already-open dropdown
   await page.goto('settings/general', { waitUntil: 'networkidle' });
-  await choose(expiry, '1 Week');
-  await expectMessage(page, 'Updated New images expire after');
+  await choose(expiry, '1 week');
+  await expectMessage(page, 'Preference saved');
   await page.reload();
-  await expect(expiry).toHaveText('1 Week');
+  await expect(expiry).toHaveText('1 week');
   const upload = await user.client.upload(await makePng());
   expect(expectSuccess(upload).expires_at).not.toBeNull();
 });
@@ -34,11 +34,13 @@ test('creates, renames and deletes an API key', async ({
 }) => {
   const dialog = page.getByRole('dialog');
   const name = page.getByRole('textbox', { name: 'Name' });
-  const deleteButton = page.getByRole('button', { name: 'Delete phone' });
+  const deleteButton = page.getByRole('button', {
+    name: 'Delete API key phone',
+  });
 
   await logIn(page, user.client);
   await page.goto('settings/apikeys');
-  await page.getByRole('button', { name: 'Add an API key' }).click();
+  await page.getByRole('button', { name: 'Create an API key' }).click();
   const key = await dialog
     .getByRole('textbox', { name: 'API key' })
     .inputValue();
@@ -89,7 +91,7 @@ test('exports a ShareX configuration', async ({ page, user }) => {
   await logIn(page, user.client);
   await page.goto('settings/sharex');
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'EXPORT CONFIG' }).click();
+  await page.getByRole('button', { name: 'EXPORT CONFIGURATION' }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('Picsur-ShareX-target.sxcu');
 
@@ -114,14 +116,14 @@ test('creates, changes and deletes a user', async ({ page, admin, server }) => {
   await page.getByRole('textbox', { name: 'Username' }).fill(username);
   await page.getByRole('textbox', { name: 'Password' }).fill('correct-horse');
   await choose(page.getByRole('combobox', { name: 'Roles' }), 'admin');
-  await page.getByRole('button', { name: 'ADD', exact: true }).click();
+  await page.getByRole('button', { name: 'ADD USER', exact: true }).click();
   await expectMessage(page, 'User created');
   await expect(row).toContainText('admin');
   await new ApiClient(server.baseUrl).login(username, 'correct-horse');
 
   await page.getByRole('button', { name: `Edit ${username}` }).click();
   await page.getByRole('button', { name: 'Remove admin' }).click();
-  await page.getByRole('button', { name: 'UPDATE' }).click();
+  await page.getByRole('button', { name: 'SAVE' }).click();
   await expectMessage(page, 'User updated');
   await expect(row).toBeVisible();
   await expect(row).not.toContainText('admin');
@@ -145,19 +147,19 @@ test('creates, changes and deletes a role', async ({ page, admin }) => {
   await page.goto('settings/roles');
   await page.getByRole('button', { name: 'Add a role' }).click();
   await page.getByRole('textbox', { name: 'Role name' }).fill(name);
-  for (const permission of ['View images', 'Upload images']) {
+  for (const permission of ['View images and albums', 'Upload images']) {
     await choose(picker, permission);
   }
-  await page.getByRole('button', { name: 'ADD', exact: true }).click();
+  await page.getByRole('button', { name: 'ADD ROLE', exact: true }).click();
   await expectMessage(page, 'Role created');
   await expect(row).toContainText('Upload images');
 
   await page.getByRole('button', { name: `Edit ${name}` }).click();
-  await expect(chips).toHaveText([/View images/, /Upload images/]);
+  await expect(chips).toHaveText([/View images and albums/, /Upload images/]);
   await page.getByRole('button', { name: 'Remove Upload images' }).click();
-  await page.getByRole('button', { name: 'UPDATE' }).click();
+  await page.getByRole('button', { name: 'SAVE' }).click();
   await expectMessage(page, 'Role updated');
-  await expect(row).toContainText('View images');
+  await expect(row).toContainText('View images and albums');
   await expect(row).not.toContainText('Upload images');
 
   await page.getByRole('button', { name: `Delete ${name}` }).click();
@@ -178,8 +180,8 @@ test('does not save a role that could not be loaded', async ({
     route.fulfill({ status: 503 }),
   );
   await page.goto('settings/roles/edit/user');
-  await expectMessage(page, 'The server cannot be reached');
-  await expect(page.getByRole('button', { name: 'UPDATE' })).toBeDisabled();
+  await expectMessage(page, 'The server is unavailable. Try again later');
+  await expect(page.getByRole('button', { name: 'SAVE' })).toBeDisabled();
 });
 
 test('changes server settings', async ({ page, admin }) => {
@@ -208,7 +210,7 @@ test('changes server settings', async ({ page, admin }) => {
 
 test('restarts the server when a setting needs it', async ({ page, admin }) => {
   const conversions = page.getByRole('textbox', {
-    name: 'Concurrent conversions',
+    name: 'Maximum concurrent conversions',
   });
 
   await logIn(page, admin);

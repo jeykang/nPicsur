@@ -18,7 +18,7 @@ import { Logger } from '../../services/logger/logger.service';
 import { ErrorService } from '../../util/error-manager/error.service';
 
 // How long to wait before trying again when the server had enough uploads
-const RateLimitWait = 15 * 1000;
+const RateLimitWaitSeconds = 15;
 
 // What became of a file: where its image can be seen, or why there is none
 interface UploadResult {
@@ -39,6 +39,7 @@ export class ProcessingComponent implements OnInit {
   total = 1;
   results: UploadResult[] = [];
   waiting = false;
+  readonly retrySeconds = RateLimitWaitSeconds;
 
   constructor(
     private readonly router: Router,
@@ -61,7 +62,7 @@ export class ProcessingComponent implements OnInit {
     const state = history.state as ProcessingViewMeta;
     if (!ProcessingViewMeta.is(state)) {
       return this.errorService.quitFailure(
-        Fail(FT.UsrValidation, 'No state provided'),
+        Fail(FT.UsrValidation, 'No files selected. Choose images to upload'),
         this.logger,
       );
     }
@@ -113,7 +114,9 @@ export class ProcessingComponent implements OnInit {
       const id = await this.imageService.UploadImage(file);
       this.waiting = HasFailed(id) && id.getType() === FT.RateLimit;
       if (!this.waiting) return id;
-      await new Promise((resolve) => setTimeout(resolve, RateLimitWait));
+      await new Promise((resolve) =>
+        setTimeout(resolve, RateLimitWaitSeconds * 1000),
+      );
     }
   }
 }

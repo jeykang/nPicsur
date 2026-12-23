@@ -3,9 +3,9 @@ import { Permission } from 'picsur-shared/dist/dto/permissions.enum';
 export const UIFriendlyPermissions: {
   [key in Permission]: string;
 } = {
-  [Permission.ImageView]: 'View images',
+  [Permission.ImageView]: 'View images and albums',
   [Permission.ImageUpload]: 'Upload images',
-  [Permission.ImageManage]: 'Manage own images',
+  [Permission.ImageManage]: 'Manage own images and albums',
   [Permission.ImageDeleteKey]: 'Use deletion links',
   [Permission.GalleryView]: 'View the gallery',
 
@@ -15,7 +15,7 @@ export const UIFriendlyPermissions: {
 
   [Permission.Settings]: 'Change preferences',
 
-  [Permission.ApiKey]: 'Use API keys',
+  [Permission.ApiKey]: 'Manage own API keys',
 
   [Permission.ImageAdmin]: 'Manage all images and albums',
   [Permission.UserAdmin]: 'Manage users',

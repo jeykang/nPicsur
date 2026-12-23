@@ -1,48 +1,35 @@
-<img align="left" width="100" height="100" style="border-radius: 15%" src="branding/logo/picsur.svg"/>
+<img align="left" width="100" height="100" style="border-radius: 15%" src="branding/logo/picsur.svg" alt=""/>
 
-# Picsur
+# nPicsur
 
-> Totally not an Imgur clone
-
-A self-hosted image sharing service inspired by Imgur and Pastebin.
-
-**nPicsur** is a maintained fork of [Picsur](https://github.com/CaramelFur/Picsur), created by Caramel. It adds storage options, security fixes, updated dependencies, and a tested Docker image.
+nPicsur is a self-hosted image sharing service. It’s a maintained fork of [Picsur](https://github.com/CaramelFur/Picsur), created by Caramel. The app still uses the name **Picsur** and the `PICSUR_` prefix for environment variables.
 
 ## What changed in this fork
 
-- **Storage options:** store images in the database, [on disk](#storing-images-on-disk), or [in S3](#storing-images-in-s3). Move existing images between them from Settings → Server.
-- **Security fixes:**
-  - Users managing accounts, roles, or API keys can only grant permissions they hold themselves.
-  - Rate limits now restrict requests and image conversions.
-  - Changing a password now logs that user out everywhere.
-  - Deletion links ask for confirmation, so link previews in chat apps no longer delete images.
-  - New instances generate a random admin password unless `PICSUR_ADMIN_PASSWORD` is set.
-  - API keys are hashed, shown only at creation, and cannot be used to gain [lasting access](#api).
-- **New features:** albums, a public gallery, a light theme, password changes, OpenID Connect login, and a server settings page.
-- **Telemetry removed:** instances no longer report their hostname, user count, or image count to the original author.
-- **Updated dependencies:** Node.js 24, NestJS 12, and Fastify 5 for the server; Angular 22 for the frontend.
-- **Docker image** for amd64 and arm64 with HEIC (iPhone photos), JPEG XL and JPEG 2000 support. It is tested in CI before it is published.
-- **End-to-end tests:** CI tests database, S3, and filesystem storage, as well as the Docker image and its frontend in a browser.
+- Store images in Postgres, [on disk](#storing-images-on-disk), or [in S3](#storing-images-in-s3). Move existing files between them from Settings → Server.
+- Serve Picsur [under a path](#serving-picsur-under-a-path) such as `/picsur` behind a reverse proxy.
+- Manage accounts, roles, and server settings in the browser. Use passwords, [OpenID Connect](#logging-in-with-openid-connect), or both.
+- New installations generate a random admin password unless you supply one. Changing your password under Settings → Account signs you out of other sessions.
+- Picsur limits request and conversion rates. It stores hashes of API keys and [restricts what keys can do](#api). Deletion links ask for confirmation so chat previews can open them safely.
+- Instances no longer send usage statistics to the original author. Administrators can opt in to visit tracking with Ackee.
+- The server uses Node.js 24, NestJS 12, and Fastify 5. A separate Rust worker converts images with libvips. The frontend uses Angular 22.
+- CI tests all three storage options and runs API and browser tests against the amd64 and arm64 Docker images before publication.
 
 ## Features
 
-- Uploading and viewing images, anonymously or with an account
-- User accounts, with roles and permissions
-- OpenID Connect login through providers such as Authelia, Authentik, or Keycloak, with optional password login
-- Image formats: QOI, JPEG, PNG, APNG, WebP, GIF, TIFF, AVIF, HEIF/HEIC, BMP, ICO, TGA, JPEG XL, and JPEG 2000, including animated PNG, WebP, and GIF
-- Converting and customizing images through the URL: resize, rotate, flip, strip transparency, negative, greyscale
-- EXIF stripping, with the option to keep the original file
-- Expiring images, and deleting images with a secret deletion link
-- Correct previews in chat apps
-- A ShareX configuration builder, and API keys
-- Images stored in the database, in S3 compatible object storage, or in a directory on disk
-- Shareable albums
-- An opt-in public gallery
-- A dark and a light theme
+- Select, drop, or paste one or more images. Guest uploads are disabled by default. [Administrators can enable them](#how-do-i-allow-users-to-register-their-own-accounts).
+- Share short links, copy embed code, or group images into albums. Choose which images appear in the gallery.
+- Search **My images** by name and filter by stored format, album, or upload date. Select several images to manage their albums or delete them together.
+- Resize, rotate, flip, remove transparency, invert colors, or convert to grayscale by [editing the image URL](#how-do-i-customize-an-image).
+- [Save the original file](#how-do-i-keep-original-files) alongside the processed image, set an expiry time, or delete an upload with a secret link.
+- Upload from ShareX or the [API](#api) with an API key.
+- Choose a light or dark theme or follow your system setting.
+
+The Docker image supports JPEG, PNG, APNG, WebP, GIF, TIFF, AVIF, HEIF/HEIC, BMP, ICO, TGA, QOI, JPEG XL, and JPEG 2000. PNG, WebP, and GIF support animation. When running from source, HEIC, JPEG XL, and JPEG 2000 require a libvips build with the corresponding codecs.
 
 ## Running your own instance
 
-Run Picsur alongside a Postgres database with this `docker-compose.yml`. See [`support/picsur.docker-compose.yml`](support/picsur.docker-compose.yml) for all options.
+Save the following as `docker-compose.yml`. It runs Picsur and Postgres and stores images in the database. The [annotated Compose file](support/picsur.docker-compose.yml) includes more configuration examples.
 
 ```yaml
 services:
@@ -71,86 +58,95 @@ volumes:
   picsur-data:
 ```
 
-Start the services with `docker compose up -d`, then open <http://localhost:8080> and log in as `admin`. If `PICSUR_ADMIN_PASSWORD` is unset, Picsur generates a password on first start and prints it in the log:
+Run `docker compose up -d`. Unless you set `PICSUR_ADMIN_PASSWORD`, Picsur generates a password when it creates the `admin` account. Find it in the first startup log.
 
 ```sh
 docker logs picsur 2>&1 | grep -i password
 ```
 
-Use a reverse proxy with HTTPS. Clipboard buttons require HTTPS or localhost.
+Open <http://localhost:8080>, log in as `admin`, and change the password under Settings → Account. Changing `PICSUR_ADMIN_PASSWORD` later has no effect on an existing account.
 
-The `latest` tag tracks releases; `edge` tracks master.
+Use a reverse proxy with HTTPS for remote access. Clipboard buttons need HTTPS or localhost.
+
+The `latest` tag tracks stable releases. The `edge` tag tracks `master`, including [unreleased changes](CHANGELOG.md).
 
 ### Configuration
 
-Set these options through environment variables. They configure startup or let you supply secrets separately from the database:
+Set the following options in the server environment. With Docker Compose, edit the `picsur` service’s `environment` section and run `docker compose up -d` to apply changes. A container restart alone keeps the old environment.
 
-| Variable                      | Default                             | Description                                                                                                                                       |
-| ----------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PICSUR_DB_HOST`              | `localhost`                         | Postgres server                                                                                                                                   |
-| `PICSUR_DB_PORT`              | `5432`                              |                                                                                                                                                   |
-| `PICSUR_DB_USERNAME`          | `picsur`                            |                                                                                                                                                   |
-| `PICSUR_DB_PASSWORD`          | `picsur`                            |                                                                                                                                                   |
-| `PICSUR_DB_DATABASE`          | `picsur`                            |                                                                                                                                                   |
-| `PICSUR_ADMIN_PASSWORD`       | random, printed in the log          | Initial admin password, of which the first 72 bytes count; change it later under Settings → Account                                               |
-| `PICSUR_JWT_SECRET`           | generated, stored in the db         | Signs login tokens. Anyone with this secret can impersonate any user                                                                              |
-| `PICSUR_ENCRYPTION_KEY`       | generated, stored in the db         | Encrypts saved secrets. Set it to keep the encryption key out of the database; see below                                                          |
-| `PICSUR_HOST` / `PICSUR_PORT` | `0.0.0.0` / `8080`                  | Where the server listens                                                                                                                          |
-| `PICSUR_BASE_PATH`            | the root                            | Path Picsur is served under behind a reverse proxy, such as `/picsur`. See [Serving Picsur under a path](#serving-picsur-under-a-path)            |
-| `PICSUR_STATIC_FRONTEND_ROOT` | the built in frontend               | Only needed for a custom frontend                                                                                                                 |
-| `PICSUR_PRODUCTION`           | `false`, `true` in the Docker image | Set to `true` outside development. Development mode syncs tables to the code and enables verbose logging                                          |
-| `PICSUR_DEMO`                 | `false`                             | Demo mode: guests can upload, and all images are deleted every `PICSUR_DEMO_INTERVAL` milliseconds. The guest role keeps the permission to upload |
-| `PICSUR_DEMO_INTERVAL`        | `300000`, 5 minutes                 |                                                                                                                                                   |
+| Variable                      | Default                             | Description                                                                                                                         |
+| ----------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `PICSUR_DB_HOST`              | `localhost`                         | Postgres host. Use the database service name in Compose                                                                             |
+| `PICSUR_DB_PORT`              | `5432`                              | Postgres port                                                                                                                       |
+| `PICSUR_DB_USERNAME`          | `picsur`                            | Postgres user                                                                                                                       |
+| `PICSUR_DB_PASSWORD`          | `picsur`                            | Password for the Postgres user                                                                                                      |
+| `PICSUR_DB_DATABASE`          | `picsur`                            | Database name                                                                                                                       |
+| `PICSUR_ADMIN_PASSWORD`       | random, logged once                 | Initial password for `admin`. Only the first 72 UTF-8 bytes count                                                                   |
+| `PICSUR_JWT_SECRET`           | generated and stored in Postgres    | Signs login tokens. Anyone with this secret can impersonate any user                                                                |
+| `PICSUR_ENCRYPTION_KEY`       | generated and stored in Postgres    | Encrypts secrets saved in Settings → Server. Set this to keep the key outside the database                                          |
+| `PICSUR_HOST` / `PICSUR_PORT` | `0.0.0.0` / `8080`                  | Address and port the server listens on                                                                                              |
+| `PICSUR_BASE_PATH`            | `/`                                 | [Path prefix](#serving-picsur-under-a-path) for a reverse proxy, such as `/picsur`                                                  |
+| `PICSUR_STATIC_FRONTEND_ROOT` | bundled frontend                    | Directory containing a custom frontend                                                                                              |
+| `PICSUR_PRODUCTION`           | `true` in Docker, otherwise `false` | Use `true` in production. Development mode synchronizes the database schema with the code and enables verbose logging               |
+| `PICSUR_DEMO`                 | `false`                             | **Deletes all images at each interval.** Also grants uploads to guests. Revoke that permission manually when you turn off demo mode |
+| `PICSUR_DEMO_INTERVAL`        | `300000`                            | Milliseconds between demo cleanups (five minutes by default)                                                                        |
 
-Configure the remaining options under Settings → Server or through environment variables:
+You can also configure the following options under Settings → Server. Saved values take precedence over environment variables. The page lists overridden variables and lets you restore their values.
 
-| Variable                            | Default                             | Description                                                                                                                                                                                                |
-| ----------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PICSUR_STORAGE_DRIVER`             | `database`                          | Where new images are stored, `database`, `s3` or `filesystem`                                                                                                                                              |
-| `PICSUR_STORAGE_PATH`               |                                     | See [Storing images on disk](#storing-images-on-disk)                                                                                                                                                      |
-| `PICSUR_S3_*`                       |                                     | See [Storing images in S3](#storing-images-in-s3)                                                                                                                                                          |
-| `PICSUR_MAX_FILE_SIZE`              | `128000000`                         | Largest accepted upload, in bytes                                                                                                                                                                          |
-| `PICSUR_GUEST_UPLOAD_EXPIRY`        | `0`                                 | Maximum lifetime of anonymous uploads, such as `1d`. `0` imposes no expiry limit                                                                                                                           |
-| `PICSUR_MAX_CONCURRENT_CONVERSIONS` | number of CPUs                      | Maximum concurrent conversions; additional requests wait                                                                                                                                                   |
-| `PICSUR_CONVERSION_RATE_LIMIT`      | `120`                               | New conversions a single visitor may start per minute, `0` for no limit                                                                                                                                    |
-| `PICSUR_CONVERSION_TIME_LIMIT`      | `15s`                               | Time limit per conversion, up to `10m`                                                                                                                                                                     |
-| `PICSUR_CONVERSION_MEMORY_LIMIT`    | `512`                               | Memory limit per conversion, in MB                                                                                                                                                                         |
-| `PICSUR_ALLOW_EDITING`              | `true`                              | Allow resizing, rotation, and other URL edits. Format conversion is always available                                                                                                                       |
-| `PICSUR_REMOVE_DERIVATIVES_AFTER`   | `7d`                                | Remove converted versions after this idle period; recreate them on demand. `0` disables cleanup                                                                                                            |
-| `PICSUR_TRUST_PROXY`                | loopback and private IPv4 addresses | Proxies trusted to supply `X-Forwarded-For` for rate limiting. Accepts `true`, `false`, or a comma-separated list of addresses, ranges, and names: `loopback`, `linklocal`, `uniquelocal` (including IPv6) |
-| `PICSUR_HOST_OVERRIDE`              | the browser's                       | Public URL, such as `https://images.example.com`, used for image links and provider login. Include the base path, if any                                                                                   |
-| `PICSUR_OIDC_*`                     |                                     | See [Logging in with OpenID Connect](#logging-in-with-openid-connect)                                                                                                                                      |
-| `PICSUR_PASSWORD_LOGIN`             | `true`                              | Whether users can log in with a password, see [Logging in with OpenID Connect](#logging-in-with-openid-connect)                                                                                            |
-| `PICSUR_JWT_EXPIRY`                 | `7d`                                | Login expiry after inactivity                                                                                                                                                                              |
-| `PICSUR_BCRYPT_STRENGTH`            | `10`                                | Password hashing cost, from 4 to 15. Each step doubles hashing time                                                                                                                                        |
-| `PICSUR_TRACKING_URL`               |                                     | [Ackee](https://github.com/electerious/Ackee) server URL; Picsur proxies visit reports                                                                                                                     |
-| `PICSUR_TRACKING_ID`                |                                     | Ackee website ID; tracking requires both the URL and ID                                                                                                                                                    |
-| `PICSUR_VERBOSE`                    | `false`                             | More logging, which might include sensitive data                                                                                                                                                           |
+| Variable                            | Default                            | Description                                                                                                                                                                                |
+| ----------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PICSUR_STORAGE_DRIVER`             | `database`                         | Destination for new uploads. Choose `database`, `s3`, or `filesystem`                                                                                                                      |
+| `PICSUR_STORAGE_PATH`               | unset                              | [Directory for files on disk](#storing-images-on-disk)                                                                                                                                     |
+| `PICSUR_S3_*`                       |                                    | [S3 storage settings](#storing-images-in-s3)                                                                                                                                               |
+| `PICSUR_MAX_FILE_SIZE`              | `128000000`                        | Maximum size of each file in bytes. The settings page shows MB (128 by default)                                                                                                            |
+| `PICSUR_GUEST_UPLOAD_EXPIRY`        | `0`                                | Maximum lifetime of guest uploads, such as `1d`. Set to `0` for no limit                                                                                                                   |
+| `PICSUR_MAX_CONCURRENT_CONVERSIONS` | available CPU parallelism          | Maximum simultaneous conversions. Up to 100 more requests can wait for a worker                                                                                                            |
+| `PICSUR_CONVERSION_RATE_LIMIT`      | `120`                              | New conversions per client IP per minute. Set to `0` to disable this limit                                                                                                                 |
+| `PICSUR_CONVERSION_TIME_LIMIT`      | `15s`                              | Time limit per conversion, from `1s` to `10m`                                                                                                                                              |
+| `PICSUR_CONVERSION_MEMORY_LIMIT`    | `512`                              | Additional memory per conversion in MB. Requires Linux with readable `/proc/self/status`                                                                                                   |
+| `PICSUR_ALLOW_EDITING`              | `true`                             | Allow resizing, rotation, and other URL edits. Format conversion remains available when disabled                                                                                           |
+| `PICSUR_REMOVE_DERIVATIVES_AFTER`   | `7d`                               | Remove unused converted versions after this period and recreate them on demand. Set to `0` to disable cleanup by age                                                                       |
+| `PICSUR_TRUST_PROXY`                | IPv4 loopback and private networks | Proxies trusted to supply client addresses for rate limits. Use `true`, `false`, or a comma-separated list of IP addresses, CIDR ranges, or names (`loopback`, `linklocal`, `uniquelocal`) |
+| `PICSUR_HOST_OVERRIDE`              | unset                              | Public URL for shared links and provider login. Include the base path, for example `https://example.com/picsur`                                                                            |
+| `PICSUR_OIDC_*`                     |                                    | [OpenID Connect settings](#logging-in-with-openid-connect)                                                                                                                                 |
+| `PICSUR_PASSWORD_LOGIN`             | `true`                             | Allow password login and, if permitted, password registration                                                                                                                              |
+| `PICSUR_JWT_EXPIRY`                 | `7d`                               | Lifetime of each login token, from `1m` to `365d`                                                                                                                                          |
+| `PICSUR_BCRYPT_STRENGTH`            | `10`                               | Password hashing cost, from 4 to 15. Each step roughly doubles the work                                                                                                                    |
+| `PICSUR_TRACKING_URL`               | unset                              | [Ackee](https://github.com/electerious/Ackee) server URL. Picsur proxies visit reports                                                                                                     |
+| `PICSUR_TRACKING_ID`                | unset                              | Ackee website ID. Tracking requires both the URL and ID                                                                                                                                    |
+| `PICSUR_VERBOSE`                    | `false`                            | Enable verbose logging in production. Logs may include sensitive data                                                                                                                      |
 
-Use durations such as `15s`, `30m`, `12h`, or `7d`. Boolean values accept `true`, `false`, `yes`, `no`, `1`, or `0`. You can also use a `.env` file in the working directory; process environment variables take precedence.
+For duration settings, include a unit, such as `15s`, `30m`, `12h`, or `7d`. A number without a unit is in milliseconds. Boolean environment variables accept `true`, `false`, `yes`, `no`, `1`, or `0`. Use `true` or `false` for the special values of `PICSUR_TRUST_PROXY`.
 
-Image conversion workers handle untrusted files, so they receive only libvips variables (`VIPS_*`), such as `VIPS_CONCURRENCY`.
+When running directly from source, you can put variables in a `.env` file in the server’s working directory. Process environment variables take precedence.
 
-Saved settings override environment variables. Settings → Server lists overridden variables and lets you restore their values. It also shows options that can only be set through the environment.
+Of the server’s environment variables, the Rust worker inherits only `VIPS_*` settings, such as `VIPS_CONCURRENCY`. Picsur passes the memory limit separately. `SHARP_*` settings have no effect on conversions.
 
-`PICSUR_CONVERSION_TIME_LIMIT`, `PICSUR_CONVERSION_MEMORY_LIMIT`, `PICSUR_ALLOW_EDITING`, `PICSUR_REMOVE_DERIVATIVES_AFTER`, `PICSUR_GUEST_UPLOAD_EXPIRY`, `PICSUR_HOST_OVERRIDE`, `PICSUR_JWT_EXPIRY`, `PICSUR_BCRYPT_STRENGTH`, and `PICSUR_TRACKING_*` take effect when saved. Other settings require a restart, which you can trigger from the page. If startup fails, Picsur restores the previous settings.
+### Applying and resetting settings
 
-Use the CLI to inspect setting sources or reset a setting to its environment value or default. Restart Picsur after resetting:
+Changes saved in Settings → Server take effect immediately for conversion time and memory limits, URL editing, converted file cleanup, guest upload expiry, the public address, login token lifetime, password hashing cost, and Ackee tracking. Other changes require a restart.
+
+If a restart from the settings page fails, Picsur tries to restore the previous startup settings. Changes that already took effect stay in place.
+
+Use the CLI to check where each setting comes from. Resetting a setting removes its saved value so the environment variable or default applies after a restart.
 
 ```sh
 docker exec picsur node backend/dist/cli.js settings list
 docker exec picsur node backend/dist/cli.js settings reset max_file_size
+docker restart picsur
 ```
 
-Secrets saved on the settings page are encrypted. By default, the encryption key is stored in the database, so anyone with a database copy can still decrypt them.
+### Protecting saved secrets
 
-To keep the key separate, set `PICSUR_ENCRYPTION_KEY` to a random value, such as the output of `openssl rand -base64 32`. On the next start, Picsur re-encrypts existing secrets with this key and removes the old database key. Back up your key separately: without it, you must enter the secrets again.
+Picsur encrypts the S3 secret access key and OpenID Connect client secret saved on the settings page. By default, the encryption key is in the same database, so anyone with a database copy can decrypt those secrets.
+
+To keep the key separate, set `PICSUR_ENCRYPTION_KEY` to a random value generated with `openssl rand -base64 32`. On the next start, Picsur re-encrypts secrets protected by the database key and removes that key. Back up the new key separately. If you lose it, you’ll need to enter the secrets again.
 
 Encrypted values use the format `enc:v1:env:...` or `enc:v1:db:...`. See [`settings-encryption.ts`](backend/src/config/settings-encryption.ts) for the format and manual decryption details.
 
 ## Serving Picsur under a path
 
-Picsur can share an address with other sites, such as `https://example.com/picsur/`. Set `PICSUR_BASE_PATH` to the path:
+To serve Picsur at `https://example.com/picsur/`, set `PICSUR_BASE_PATH` to `/picsur`. Use the same prefix for links to the web app and the API.
 
 ```yaml
 services:
@@ -160,11 +156,9 @@ services:
       PICSUR_BASE_PATH: /picsur
 ```
 
-Browser logins and cached server settings are scoped to the installation path. After upgrading from a version that shared these across the whole origin, sign in once at each installation.
+Use a path such as `/apps/picsur`. Leading and trailing slashes are optional. Each segment may contain ASCII letters, digits, and `-`, `.`, `_`, or `~`. Empty segments, `.`, and `..` are invalid. The first segment cannot be `api`, `i`, `assets`, or `media`.
 
-The path can contain multiple segments, such as `/apps/picsur`. Its first segment must not be `api`, `i`, `assets`, or `media`, which Picsur uses for its own routes and files.
-
-The reverse proxy can pass the path on or remove it. With Nginx:
+The reverse proxy can forward the full path or strip the prefix. This Nginx example strips `/picsur/` and forwards the request to Picsur at the root.
 
 ```nginx
 location /picsur/ {
@@ -176,17 +170,21 @@ location /picsur/ {
 }
 ```
 
-Nginx redirects `/picsur` to `/picsur/` automatically, preserving the query string. `$http_host` keeps the port in generated links when the public address uses a non-standard port.
+The trailing slash on `proxy_pass` strips the prefix. Omit that slash to forward the full path. Nginx redirects `/picsur` to `/picsur/`. Forwarding `$http_host` preserves a nonstandard port in generated links.
 
-If you set a public address, include the path, as in `https://example.com/picsur`. For OpenID Connect, register `https://example.com/picsur/user/oidc` with the provider; Settings → Server shows the exact URI.
+By default, the web app builds sharing links from the address in your browser. The upload API uses the request protocol and host plus the base path. ShareX exports always use the browser address.
 
-Sites on the same address can read each other's browser storage, including Picsur's login. Share an address only with sites you trust.
+If you set **Public address** (`PICSUR_HOST_OVERRIDE`), include the path, as in `https://example.com/picsur`. Picsur uses the full public address for image and album links. For OpenID Connect it combines the public origin with `PICSUR_BASE_PATH` and `/user/oidc`. Register the exact URI shown under Settings → Server, in this case `https://example.com/picsur/user/oidc`.
+
+Use the same base path for other URLs in this guide. For example, the API reference is at `https://example.com/picsur/api/openapi.json`.
+
+Picsur keeps browser logins and cached server settings separate for each installation path. If you upgrade from a version that shared these across paths, log in once at each installation. Apps on the same origin (scheme, host, and port) can still read each other’s browser storage. Only share an origin with apps you trust with your login token.
 
 ## Storing images on disk
 
 Store image files in a directory while keeping metadata in Postgres. Back up both the directory and the database.
 
-Mount a volume at `/picsur/images`:
+Add a volume for `/picsur/images` to your Compose file.
 
 ```yaml
 services:
@@ -199,62 +197,64 @@ volumes:
   picsur-images:
 ```
 
-For a host directory, use a bind mount such as `./images:/picsur/images`. Picsur runs as user 1000 and needs write access; set ownership with `sudo chown 1000:1000 images`.
+For a host directory, use a bind mount such as `./images:/picsur/images`. The Docker image runs as UID 1000 and needs write access. For a new directory, run `mkdir images` followed by `sudo chown 1000:1000 images`.
 
-Under Settings → Server, select **Directory on disk** and enter `/picsur/images`. Test the directory, then save and restart. You can then move existing images there. The test warns if the directory is outside a volume, where replacing the container would lose the files.
+Apply the volume change with `docker compose up -d`. Under Settings → Server → Image storage, select **Directory on disk**, enter `/picsur/images`, and choose **Test directory**. The test creates the directory if necessary and checks that Picsur can write and read a file. If Picsur warns that the directory is outside a volume, check the mount before saving. Replacing the container could otherwise delete the files.
 
-Equivalent environment variables:
+Save and restart, then [move existing images](#moving-existing-images) if needed. To configure storage through the environment, set both variables below.
 
-| Variable                | Description                                       |
-| ----------------------- | ------------------------------------------------- |
-| `PICSUR_STORAGE_DRIVER` | `filesystem` to store new images in the directory |
-| `PICSUR_STORAGE_PATH`   | Absolute directory path; created if needed        |
+| Variable                | Value                                                        |
+| ----------------------- | ------------------------------------------------------------ |
+| `PICSUR_STORAGE_DRIVER` | `filesystem`                                                 |
+| `PICSUR_STORAGE_PATH`   | Absolute path inside the container, such as `/picsur/images` |
 
-Files are written to a temporary name and renamed after the write completes, preventing partial images after an interrupted write. Image data is stored at `images/<image id>/master`; converted versions are under `images/<image id>/derivatives/`.
+Within that directory, Picsur stores files under `images/<image-id>/`. Each image has a `master` file, an optional `original`, and a `derivatives/` directory for cached conversions. Picsur writes files under temporary names and renames them once the write succeeds.
 
-The settings page only allows changing the directory when it is empty. To move files manually, stop Picsur, move the directory, and update `PICSUR_STORAGE_PATH`.
+To move a Docker volume’s contents to another host directory, stop Picsur, copy the files, and mount the new location at the same container path. Keep the old files until you verify the new mount. A saved directory setting overrides `PICSUR_STORAGE_PATH`.
 
 ## Storing images in S3
 
-Store image files in S3 compatible storage, such as AWS S3, Garage, MinIO, or RustFS. Metadata stays in Postgres.
+Picsur supports Amazon S3 and S3-compatible services such as Garage, MinIO, and RustFS. Back up both the bucket and the Postgres database, which holds the image metadata.
 
-Under Settings → Server:
+1. Under Settings → Server → Image storage, select **S3-compatible object storage** and enter the bucket details. Enable **Path-style addressing** if your service expects URLs like `https://host/bucket`.
+2. Choose **Test bucket**. Picsur tries to create a missing bucket, then writes and deletes a test object.
+3. Save and restart. You can now [move existing images](#moving-existing-images) to the bucket.
 
-1. Select **S3 compatible object storage** and enter the bucket details. Enable path style addressing for MinIO and most other self-hosted services.
-2. Test the connection. This creates the bucket if needed.
-3. Save and restart. Picsur can then move existing images to the bucket while continuing to serve requests. The page shows migration progress.
+You can also configure S3 through environment variables. To keep the encryption key for a saved secret outside the database, see [Protecting saved secrets](#protecting-saved-secrets).
 
-Use the same steps to move back to the database or to disk. A bucket must be empty before you can change or remove its configuration.
+| Variable                      | Description                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------- |
+| `PICSUR_STORAGE_DRIVER`       | Set to `s3` to store new images in the bucket                                      |
+| `PICSUR_S3_BUCKET`            | Bucket name. Picsur tries to create the bucket if it’s missing                     |
+| `PICSUR_S3_REGION`            | Defaults to `us-east-1`                                                            |
+| `PICSUR_S3_ENDPOINT`          | Custom endpoint, such as `https://s3.example.com`. Omit for Amazon S3              |
+| `PICSUR_S3_FORCE_PATH_STYLE`  | Set to `true` for path-style URLs. Defaults to `false`                             |
+| `PICSUR_S3_ACCESS_KEY_ID`     | Access key ID. Omit both credentials to use the AWS SDK’s default credential chain |
+| `PICSUR_S3_SECRET_ACCESS_KEY` | Secret access key paired with the access key ID                                    |
+| `PICSUR_S3_PREFIX`            | Optional prefix for Picsur objects, such as `picsur/`                              |
 
-The secret access key is encrypted. See [Configuration](#configuration) to protect it from database copies.
+## Moving existing images
 
-Environment variables apply when no value is saved on the settings page:
+Changing the storage destination affects new uploads after restart. Existing files stay where they are until you move them. Keep the old storage configured so Picsur can read them.
 
-| Variable                      | Description                                                                  |
-| ----------------------------- | ---------------------------------------------------------------------------- |
-| `PICSUR_STORAGE_DRIVER`       | `s3` to store new images in the bucket                                       |
-| `PICSUR_S3_BUCKET`            | Bucket name; created if needed                                               |
-| `PICSUR_S3_REGION`            | Defaults to `us-east-1`                                                      |
-| `PICSUR_S3_ENDPOINT`          | Custom endpoint, such as `https://s3.example.com`; omit for AWS S3           |
-| `PICSUR_S3_FORCE_PATH_STYLE`  | `true` for `https://host/bucket` URLs, required by most self-hosted services |
-| `PICSUR_S3_ACCESS_KEY_ID`     | Credentials; defaults to the AWS credential chain if unset                   |
-| `PICSUR_S3_SECRET_ACCESS_KEY` |                                                                              |
-| `PICSUR_S3_PREFIX`            | Keep Picsur's objects under this path in the bucket, like `picsur/`          |
+In Settings → Server, choose **Restart and move** when prompted, or restart first and choose **Move to the database**, **Move to the directory**, or **Move to the bucket** under **Image storage**. Picsur continues serving requests during the move. Only one move can run at a time across the web app and CLI. Stopping a move leaves files already transferred at their destination. Start it again to move the rest.
 
-Changing the storage destination only affects new images. Existing images remain accessible as long as their storage is configured. Move them from the settings page or with the CLI:
+Picsur moves the processed images and any saved originals. It discards cached conversions outside the destination and recreates them on demand. The settings page blocks changes to the directory path, bucket name, endpoint, or prefix while Picsur still has image files at that location. Unrelated files can stay there.
+
+To use the CLI, first apply the new storage settings and restart Picsur. The CLI reads the saved settings even if the running server still uses the previous ones.
 
 ```sh
-# Where image data is stored right now
+# Check file counts by location.
 docker exec picsur node backend/dist/cli.js storage status
 
-# Move existing images to the current storage destination.
-# Safe to run while Picsur is active; rerun to resume an interrupted migration.
+# Move existing files to the configured destination. Rerun to resume.
 docker exec picsur node backend/dist/cli.js storage migrate
 
-# Delete unused files from the bucket or directory.
-# Files under an hour old are skipped to protect uploads in progress.
-# Use --min-age <seconds> to change this cutoff.
+# Preview unused files in all configured buckets and directories.
 docker exec picsur node backend/dist/cli.js storage gc --dry-run
+
+# Delete those files. By default, files less than an hour old are skipped
+# to protect uploads in progress. Use --min-age <seconds> to change the cutoff.
 docker exec picsur node backend/dist/cli.js storage gc
 ```
 
@@ -264,14 +264,11 @@ OpenID Connect lets users log in through Authelia, Authentik, Keycloak, Pocket I
 
 ### At the provider
 
-Create a confidential client (web application) using the authorization code flow:
+Register a web application that uses the authorization code flow with PKCE (`S256`). Copy the redirect URI from Settings → Server, including any base path. For an installation at the root, it looks like `https://picsur.example.com/user/oidc`. Register it exactly, without wildcards.
 
-- **Redirect URI:** `https://picsur.example.com/user/oidc`. Use the exact URI shown in Settings → Server, without wildcards. It uses your configured public address, if set.
-- **Scopes**: `openid profile email`.
-- **PKCE:** `S256` (always enabled).
-- **Client authentication:** `client_secret_basic`, falling back to `client_secret_post` if the provider does not support it.
+Picsur requests `openid profile email` by default. For a confidential client, Picsur uses `client_secret_basic` unless the provider advertises `client_secret_post` without `client_secret_basic`. For a public client that supports PKCE, leave the client secret unset.
 
-For Authelia, a client in its configuration looks like this:
+Here is an example confidential client for Authelia.
 
 ```yaml
 identity_providers:
@@ -304,13 +301,13 @@ Generate the secret for Picsur and its digest for Authelia with `authelia crypto
 
 ### In Picsur
 
-Under Settings → Server → Login, enter the issuer URL (for example, `https://auth.example.com`), client ID, client secret, and provider name. Test the connection, save, and restart. The login page will show a button for the provider.
+Under Settings → Server → Login, enter the issuer URL (for example, `https://auth.example.com`), client ID, and client secret if required. The optional provider name appears on the login button. **Test provider** checks whether Picsur can retrieve the provider’s discovery document. Save and restart, then complete a login to verify the credentials and redirect URI.
 
-Existing users link their provider account under Settings → Account. Each provider account can link to one Picsur account, and vice versa. Links use the provider’s account ID, never a matching username or email address.
+If you already have a Picsur account, log in with your password and link the provider under Settings → Account. Each Picsur account can link to one account per provider. Picsur identifies the link by issuer and subject. A matching email address or username won’t link accounts automatically.
 
-Enable **Create accounts for new users** to let provider users register automatically with the default roles. Otherwise, users must link an existing Picsur account first.
+**Create accounts for new users** lets anyone the provider authorizes create a Picsur account with the default roles. This works independently of the guest role’s **Register** permission. With automatic registration off, users need to link an existing account first.
 
-Only enable automatic registration if the provider restricts access to the intended users. Authelia requires a client authorization policy: its usual access control rules [do not apply to OpenID Connect](https://www.authelia.com/integration/openid-connect/frequently-asked-questions/#why-doesnt-the-access-control-configuration-work-with-openid-connect-10). This policy restricts access to the `picsur` group:
+Before enabling automatic registration, restrict access at the provider. Authelia’s usual access control rules [do not apply to OpenID Connect](https://www.authelia.com/integration/openid-connect/frequently-asked-questions/#why-doesnt-the-access-control-configuration-work-with-openid-connect-10). This client authorization policy limits access to the `picsur` group.
 
 ```yaml
 identity_providers:
@@ -327,42 +324,45 @@ identity_providers:
         # And the rest as above
 ```
 
-New accounts use the `preferred_username` claim, or your configured claim. Picsur removes characters other than letters and digits, and adds a number if the name is taken. These accounts have no password initially; users can set one under Settings → Account.
+Picsur uses the configured username claim first, then tries `preferred_username`, the part of the email address before `@`, `nickname`, and `name`. It builds a username of 4 to 32 ASCII letters and digits, adding a number if the name is taken, even if only the capitalization differs. New provider accounts start without a Picsur password. Users can set one under Settings → Account.
 
-After linking your own account, you can disable **Password login**. This also disables password registration. If the provider becomes unavailable, reset the setting and restart Picsur to restore password login. If you disabled it through `PICSUR_PASSWORD_LOGIN`, remove that variable too:
+### Password login and recovery
+
+Link your own account and verify that you can log in through the provider before disabling **Password login**. Make sure other users have linked their accounts too. Disabling password login also disables password registration. While it’s off, the settings page prevents changes to the issuer or client ID, and users cannot unlink their accounts.
+
+**Redirect to provider automatically** skips the login page. To see it again, append `/user/login?local` to your Picsur address, for example `https://example.com/picsur/user/login?local`. This bypasses the redirect only. Password login must still be enabled to use a password.
+
+If the provider becomes unavailable, clear the saved setting.
 
 ```sh
 docker exec picsur node backend/dist/cli.js settings reset password_login
-docker restart picsur
 ```
 
-Enable **Redirect to provider automatically** to skip the Picsur login page. You can still open it at `/user/login?local`.
+If you set `PICSUR_PASSWORD_LOGIN` to `false` in Compose, remove that entry and run `docker compose up -d`. Otherwise, run `docker restart picsur`. Open the login page with `?local` and use an account that has a password.
 
-The same can be set with environment variables:
+### OpenID Connect environment variables
 
-| Variable                     | Description                                                                 |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| `PICSUR_OIDC_ISSUER`         | The issuer of the provider, or the address of its discovery document        |
-| `PICSUR_OIDC_CLIENT_ID`      |                                                                             |
-| `PICSUR_OIDC_CLIENT_SECRET`  |                                                                             |
-| `PICSUR_OIDC_NAME`           | Provider name on the login button. Defaults to `single sign-on`             |
-| `PICSUR_OIDC_SCOPE`          | Defaults to `openid profile email`                                          |
-| `PICSUR_OIDC_USERNAME_CLAIM` | The claim new accounts are named after, defaults to `preferred_username`    |
-| `PICSUR_OIDC_AUTO_REGISTER`  | `true` to create accounts for new users                                     |
-| `PICSUR_OIDC_AUTO_LAUNCH`    | `true` to redirect to the provider automatically                            |
-| `PICSUR_PASSWORD_LOGIN`      | `false` to turn off password login, which only works with a provider set up |
-
-Account links are specific to a provider. While password login is disabled, Picsur prevents changing the provider or unlinking accounts to avoid locking users out.
+| Variable                     | Description                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `PICSUR_OIDC_ISSUER`         | Provider issuer URL or discovery document URL                                                              |
+| `PICSUR_OIDC_CLIENT_ID`      | Client ID assigned by the provider                                                                         |
+| `PICSUR_OIDC_CLIENT_SECRET`  | Client secret for a confidential client                                                                    |
+| `PICSUR_OIDC_NAME`           | Provider name on the login button. Defaults to `single sign-on`                                            |
+| `PICSUR_OIDC_SCOPE`          | Space-separated scopes. Must include `openid`. Defaults to `openid profile email`                          |
+| `PICSUR_OIDC_USERNAME_CLAIM` | First claim to try for new usernames. Defaults to `preferred_username`                                     |
+| `PICSUR_OIDC_AUTO_REGISTER`  | Set to `true` to create accounts automatically. Defaults to `false`                                        |
+| `PICSUR_OIDC_AUTO_LAUNCH`    | Set to `true` to redirect automatically. Defaults to `false`                                               |
+| `PICSUR_PASSWORD_LOGIN`      | Set to `false` to disable password login. Picsur keeps it enabled unless both issuer and client ID are set |
 
 ## Upgrading from Picsur 0.5
 
-1. Back up the database, for example with `docker exec picsur_postgres pg_dump -U picsur picsur > picsur.sql`.
-2. Change the image to `ghcr.io/jeykang/npicsur:latest`, and start it. The database is upgraded automatically.
-3. Accounts and passwords stay as they are. If the admin password is still the old default `picsur`, Picsur warns about it in the log: change it in the settings.
+1. Stop Picsur with `docker compose stop picsur` and back up the database with `docker exec picsur_postgres pg_dump -U picsur picsur > picsur.sql`. These commands assume the service and container names from the example above.
+2. Change the Picsur image to `ghcr.io/jeykang/npicsur:latest` and run `docker compose up -d`. Picsur upgrades the database automatically.
+3. Existing accounts keep their passwords. If the admin account still uses the old default password `picsur`, change it immediately under Settings → Account.
 
-Changes to existing behavior:
+Review these changes before upgrading.
 
-- Deleting a user also deletes their images. To remove images left by users deleted in Picsur 0.5:
+- Deleting a user also deletes their images. Use the following commands to count and then remove images left behind by accounts deleted in Picsur 0.5.
 
   ```sh
   docker exec picsur node backend/dist/cli.js images delete-orphaned --dry-run
@@ -371,20 +371,20 @@ Changes to existing behavior:
 
 - Deletion links open a page that asks for confirmation. Links saved by ShareX keep working.
 - The public gallery starts empty. Users choose which images to include. The guest and user roles receive the “View the gallery” permission.
-- The token from `/api/user/me` is empty when authenticated with an API key. API keys are used directly instead.
-- API keys are shown only at creation. Existing keys and ShareX configs still work. Each new ShareX config gets its own key.
-- API keys cannot create other keys or change accounts, roles, or server settings. See [API](#api).
-- New passwords can be up to 72 bytes long. Longer existing passwords still work.
-- The image metadata (`/i/meta/:id`) only shows the uploader's id and username.
+- When you authenticate with an API key, `GET /api/user/me` returns an empty `data.token`. Send the API key with each request.
+- You can view a new API key only once. Existing keys and ShareX configurations still work. Each ShareX export creates a separate key.
+- Some actions now require a login token even for administrators. Check the [list of restricted routes](#authentication) if you maintain scripts.
+- New passwords are limited to 72 UTF-8 bytes. Longer existing passwords still work.
+- Image metadata (`/i/meta/:id`) includes image details and file types. The uploader’s profile is limited to their ID and username, or `null` if the account was deleted.
 - The statistics proxy (`/api/usage/report`) only accepts JSON.
 - System settings move to Settings → Server automatically. Saved values override environment variables, including `PICSUR_JWT_EXPIRY`. See [Configuration](#configuration).
 - Ackee tracking requires both a server URL and website ID. The separate enable switch has been removed.
 
 ## Upgrading Postgres
 
-Postgres 14 [reaches end of support](https://www.postgresql.org/support/versioning/) on 12 November 2026. Major upgrades require migrating the database ([Postgres documentation](https://www.postgresql.org/docs/current/upgrading.html)). Images stored in S3 stay in the bucket, keeping the database migration small.
+[Postgres 14 support](https://www.postgresql.org/support/versioning/) ended on November 12, 2026. A [major version upgrade](https://www.postgresql.org/docs/current/upgrading.html) requires migrating the database. The following example upgrades to Postgres 17 using the Compose service and container names above. Files stored on disk or in S3 stay in place and need separate backups.
 
-1. Stop Picsur and export the database:
+1. Stop Picsur and export the database to a SQL file.
 
    ```sh
    docker compose stop picsur
@@ -392,58 +392,73 @@ Postgres 14 [reaches end of support](https://www.postgresql.org/support/versioni
    ```
 
 2. Change the image to `postgres:17-alpine` and use a new volume, such as `picsur-data17:/var/lib/postgresql/data`. Declare it under `volumes:` too. Keep the same `POSTGRES_PASSWORD` and retain the old volume until you verify the upgrade.
-3. Start the new Postgres, and wait until `docker logs picsur_postgres` says `PostgreSQL init process complete`.
+3. Start Postgres and wait for the log to show that the database is ready to accept connections after initialization.
 
    ```sh
    docker compose up -d picsur_postgres
+   docker logs -f picsur_postgres
    ```
 
-4. Import the database, and start Picsur again:
+4. Press Ctrl+C to stop following the log. Import the backup, then start Picsur once the import succeeds.
 
    ```sh
-   docker exec -i picsur_postgres psql -U picsur -d picsur < picsur.sql
+   docker exec -i picsur_postgres psql -v ON_ERROR_STOP=1 -U picsur -d picsur < picsur.sql
    docker compose up -d
    ```
 
 ## FAQ
 
+### What happens when I upload several images?
+
+Choose, drop, or paste the files together. Picsur uploads them one at a time. If the server rate-limits the batch, Picsur waits 15 seconds before retrying the same file. When the batch finishes, the results show a link for each successful upload and an error beside each failed file.
+
+If you navigate to another page within Picsur, the uploads continue and a notification shows the result. Keep the browser tab open. A single upload opens the image page automatically if you stay on the upload screen.
+
 ### How do I allow users to register their own accounts?
 
-Registration is disabled by default to prevent unintended public uploads.
+Password registration is disabled by default. With **Password login** enabled, go to Settings → Roles, edit the `guest` role, and grant **Register**. The login page will show a **Register** button. New users can upload images by default.
 
-Under Settings → Roles, edit the guest role and grant **Register**. The login page will then show a registration button.
+Usernames must be 4–32 letters (A–Z, a–z) or digits. New accounts cannot reuse an existing name with different capitalization. New passwords must be at least 4 characters and at most 72 UTF-8 bytes. A character can take more than one byte. Longer existing passwords still work, but only the first 72 bytes count.
 
-### How do I show images in the gallery, or close it?
+To allow uploads without an account, grant **Upload images** to `guest`. All anonymous visitors share that account. Granting **Manage own images and albums** to guests would let them manage each other’s uploads.
 
-Edit an image and enable **Show in the public gallery**. Anyone with the **View the gallery** permission can find it there, including guests by default. Other images are accessible through their links.
+### Who can see my images and albums?
 
-To restrict the gallery, remove **View the gallery** from the guest role under Settings → Roles. Remove it from the user role too to restrict access to admins and any custom roles that still have the permission.
+By default, anyone with the link can view an image or album. The **View images and albums** permission controls access. Images stay out of the gallery until you edit them and enable **Show in the public gallery**. An unlisted image can still appear in a shared album.
+
+To restrict gallery browsing, go to Settings → Roles and remove **View the gallery** from the `guest` role. Remove it from `user` too if you want to limit browsing to admins and custom roles that have the permission. This leaves direct links available to anyone with **View images and albums**.
 
 ### How do I make images expire by themselves?
 
-Set **New images expire after** under Settings → Preferences. It applies to future uploads; you can change each image’s expiry later. Set a separate expiry when exporting a ShareX config, or use `/api/image/upload?expires_after=<seconds>` for API uploads. Use `0` for no expiry.
+Set **New images expire after** under Settings → Preferences. It applies to future uploads, including ShareX and API uploads that omit an expiry. To change an existing image, open **Edit image**. If you choose a new duration, the countdown starts when you save. Leave the expiry blank to keep the current deadline.
 
-**Guest uploads expire after**, under Settings → Server, sets the maximum lifetime for anonymous uploads.
+For a specific ShareX configuration, choose an expiry when exporting it. For API uploads, use `POST /api/image/upload?expires_after=<seconds>`. Use a whole number of seconds up to 315360000 (3,650 days), or `0` for no expiry. **Guest uploads expire after** under Settings → Server caps the lifetime of anonymous uploads, even if the upload requests no expiry.
+
+### How do I customize an image?
+
+Open the image menu and choose **Customize image**. Copy the generated URL to share a different size or format without changing the stored image.
+
+For example, `/i/<id>.webp?width=800&shrinkonly=yes` returns a WebP image up to 800 pixels wide. Set just the width or height to keep the aspect ratio. Setting both can stretch the image. If the server disables URL editing, Picsur ignores the edit options and still converts the format.
+
+Picsur caches up to 50 converted versions per image. Creating another version evicts the least recently used one. The next request for an evicted version recreates it.
 
 ### How do I keep original files?
 
-Picsur strips metadata from uploads and converts some formats. It does not keep a separate copy of the original file by default.
+By default, Picsur processes uploads and discards the original file. Enable **Keep original file** under Settings → Preferences to save an extra, unmodified copy of each future upload.
 
-Enable **Keep original file** under Settings → Preferences to preserve future uploads exactly as submitted. The setting saves immediately.
-
-Original files retain EXIF metadata, including location data. Check for sensitive information before sharing them.
+**Anyone who can view the image can also download a saved original**, including its EXIF data and any recorded location. Choose **Original** in the image format menu or use `/i/<id>` without an extension. Turning off the preference leaves previously saved originals in place.
 
 ### What is QOI?
 
-[QOI](https://qoiformat.org/) is a lossless image format designed for fast encoding and decoding. Picsur stores uploads such as TIFF, HEIC, and TGA as QOI. JPEG, PNG, APNG, WebP, and GIF keep their original format, with metadata removed.
+[QOI](https://qoiformat.org/) is a lossless image format designed for fast encoding and decoding. Picsur normally keeps JPEG, PNG, APNG, WebP, and GIF uploads in their existing format while removing metadata such as camera details and location. Color profiles and JPEG orientation can remain. When Picsur needs to re-encode an upload, it stores still images (including TIFF, HEIC, and TGA) as QOI and animations as lossless WebP.
 
-### I get "Copying to clipboard failed"
+### Why can’t I copy a link?
 
-Clipboard access requires HTTPS or localhost. Configure HTTPS for your instance.
+Open Picsur over HTTPS or on localhost and check that your browser allows clipboard access. You can also select the URL in the field and copy it manually.
 
 ## Development
 
-Install Node.js 24 (see `.nvmrc`), [Rust](https://rustup.rs) 1.88 or newer, and Docker, then enable pnpm through Corepack and prepare the project:
+Install Node.js 24 (see `.nvmrc`), [Rust](https://rustup.rs) 1.88 or newer, and Docker with Compose. From the repository root, enable pnpm, start the development database, and build the shared package and image worker.
 
 ```sh
 corepack enable
@@ -454,9 +469,9 @@ pnpm --filter picsur-shared build
 pnpm build:worker
 ```
 
-The image worker in `worker` runs on Linux and macOS; use WSL on Windows. Build it again after changing it. It uses libvips 8.18 or newer if `pkg-config` finds it. Otherwise it uses the version that comes with sharp, a development dependency, which does not support HEIC, JPEG XL, or JPEG 2000.
+The Rust worker runs on Linux and macOS. On Windows, use WSL. Run `pnpm build:worker` again after changing the worker. If `pkg-config` finds libvips 8.18 or newer, the worker links to it. Otherwise, it links to the library bundled with the sharp development dependency. Keep that dependency installed when running this build. For HEIC, JPEG XL, or JPEG 2000, use a system libvips build with the required codecs or the Picsur Docker image.
 
-Run the frontend and backend watchers in separate terminals:
+Run the two watchers in separate terminals. After the first frontend build, open <http://localhost:8080>.
 
 ```sh
 # Terminal 1: rebuild the frontend on changes
@@ -468,18 +483,18 @@ pnpm --filter picsur-frontend watch
 pnpm --filter picsur-backend start:dev
 ```
 
-Tests, with the development database running:
+Leave the development database running for the end-to-end tests.
 
 ```sh
 pnpm --filter picsur-backend build
 pnpm --filter picsur-backend test:unit
 pnpm --filter picsur-backend test:e2e
-cargo test --manifest-path worker/Cargo.toml
+cargo test --locked --manifest-path worker/Cargo.toml
 ```
 
-End-to-end tests start the built backend against a temporary database, and can also run against object storage or a Docker image built with `docker build -t picsur .`; see [`server.ts`](backend/test/e2e/helpers/server.ts) for options.
+The end-to-end tests start the compiled backend against a temporary database. You can also test object storage or a Docker image built with `docker build -t picsur .`. See [server.ts](backend/test/e2e/helpers/server.ts) for server options and [global-setup.ts](backend/test/e2e/global-setup.ts) for codec and S3 test options.
 
-Browser tests open the built frontend in Chromium and accept the same options:
+The browser tests use the same server options and require a frontend build. Install Chromium once, or set `E2E_BROWSER` to the path of your Chrome or Chromium executable.
 
 ```sh
 pnpm --filter picsur-backend exec playwright install chromium
@@ -492,34 +507,65 @@ After a failure, run `pnpm --filter picsur-backend exec playwright show-report t
 
 ## API
 
-Open `/api/openapi.json` in Swagger UI or Postman for the API reference. It is generated from the running server’s request and response schemas and lists the permissions each route requires. Anonymous requests use the guest role’s permissions.
+Import your server’s `/api/openapi.json` into Swagger UI or Postman. The reference shows request and response schemas, required permissions, and which routes reject API keys. Include your [base path](#serving-picsur-under-a-path) in every request.
 
-Authenticate with either:
+### Authentication
 
-- `Authorization: Bearer <token>`, using a token from `/api/user/login`.
-- `Authorization: Api-Key <key>`, using a key from Settings → API keys.
+Anonymous requests use the guest role. For authenticated requests, send one of these headers.
 
-API keys have the permissions of their owner, except for what could turn a leaked key into lasting access. Use a login token to create API keys, create or change users, change roles or server settings, set your password, or link a login. The reference says which routes do not accept API keys.
+- `Authorization: Bearer <token>` with `data.jwt_token` from `POST /api/user/login`.
+- `Authorization: Api-Key <key>` with a key from Settings → API keys.
 
-Upload responses include the viewer URL in `data.links.view` and a direct image URL in `data.links.image`. Both use `data.short_id`, the 22-character, case-sensitive Base64URL encoding of the image UUID’s 16 bytes, without padding. The same image opens with either ID in `/view/<id>`, `/i/<id>.<format>`, and `/i/meta/<id>`. Omitting the extension requests the original file, if saved.
+A key uses its owner’s permissions on routes that accept it. It cannot be exchanged for a login token. For example, `GET /api/user/me` returns an empty `data.token` when authenticated with a key.
 
-Use the UUID in `data.id` for API operations and deletion links. Existing links and ShareX configurations keep working. Export a new ShareX configuration for shorter links, or use `{json:data.short_id}` in the image and thumbnail URLs of a custom configuration.
+**Use a login token for these POST requests.** The server rejects API keys on these routes even for administrators.
 
-Schema definitions are in `shared`. The original project’s [Postman reference](https://www.postman.com/caramel-team/workspace/picsur/collection/1841871-78e559b6-4f39-4092-87c3-92fa29547d03) covers the older API.
+| Action                                      | Route                                  |
+| ------------------------------------------- | -------------------------------------- |
+| Create an API key                           | `/api/apikeys/create`                  |
+| Create or update a user as an administrator | `/api/user/create`, `/api/user/update` |
+| Set or change your password                 | `/api/user/me/password`                |
+| Link an OpenID Connect account              | `/api/user/me/oidc`                    |
+| Update a role’s permissions                 | `/api/roles/update`                    |
+| Save server settings                        | `/api/server/settings`                 |
+
+Keep keys private. Other routes still allow changes, including deleting users if the owner has permission. For uploads, use a key from an account with only the permissions you need.
+
+### Uploading and sharing images
+
+Set `PICSUR_URL` to your installation’s address without a trailing slash and `API_KEY` to your key. This request uploads `photo.jpg` with a one-hour expiry. Send one file per request, even when uploading several images.
+
+```sh
+curl -H "Authorization: Api-Key $API_KEY" \
+  -F "image=@photo.jpg" \
+  "$PICSUR_URL/api/image/upload?expires_after=3600"
+```
+
+The response includes `data.links.view` for the image page and `data.links.image` for the image itself. Both use `data.short_id`, the 22-character, case-sensitive Base64URL encoding of the image UUID’s 16 bytes, without padding. Both the short ID and UUID work in `/view/<id>`, `/i/<id>.<format>`, and `/i/meta/<id>`. Omit the extension only to request a saved original.
+
+Use the UUID in `data.id` to update or delete images and manage album membership. With the **Use deletion links** permission, uploads also return `data.links.delete`. This URL contains the UUID and a secret deletion key. Anyone with the link and the required permission can confirm deletion. Keep the link private.
+
+### ShareX
+
+Open Picsur at the address you want ShareX to use. Under Settings → ShareX, choose the format of the shared image and the expiry, then export and import the `.sxcu` file into ShareX. Each export includes a new API key. Revoke it under Settings → API keys.
+
+Existing configurations still work. Export a new one for short links, or use `{json:data.short_id}` for the image and thumbnail URLs in a custom configuration. Keep `{json:data.id}` in the deletion URL.
+
+The [shared schemas](shared/src/dto/api) define the current API. The original project’s [Postman collection](https://www.postman.com/caramel-team/workspace/picsur/collection/1841871-78e559b6-4f39-4092-87c3-92fa29547d03) covers an older version.
 
 ## Credits
 
 Picsur was created by [Caramel](https://github.com/CaramelFur). This fork would not exist without the years of work that went into the original.
 
-Thanks from the original project to everyone who supported it:
+The original project thanked these donors.
 
-- @aldumil for once donating $5
-- @mcmastererp for monthly donating $2 from March 2024 to October 2024
-- @gander for monthly donating $5 from March 2024 to November 2024
-- @TheSameCat2 for monthly donating $5 from November 2023 to May 2024
-- @LordCrashWire for once donating $20
-- @chennin for monthly donating $4 from June 2023 to September 2024
-- @awg13 for once donating $10
+- @aldumil for donating $5
+- @mcmastererp for donating $2 a month from March 2024 to October 2024
+- @gander for donating $5 a month from March 2024 to November 2024
+- @TheSameCat2 for donating $5 a month from November 2023 to May 2024
+- @LordCrashWire for donating $20
+- @chennin for donating $4 a month from June 2023 to September 2024
+- @awg13 for donating $10
 
 ## License
 

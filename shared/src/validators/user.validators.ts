@@ -24,5 +24,5 @@ export const IsNewPassword = () =>
     .max(MaxPasswordBytes)
     .refine(
       (value) => PasswordBytes(value) <= MaxPasswordBytes,
-      `Should be at most ${MaxPasswordBytes} bytes`,
+      `Use at most ${MaxPasswordBytes} bytes for a new password`,
     );

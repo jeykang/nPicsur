@@ -20,7 +20,7 @@ test('has links to the image in every format', async ({ page, user }) => {
   expect(webp.headers()['content-type']).toBe('image/webp');
 
   await page.getByRole('button', { name: 'Copy' }).first().click();
-  await expectMessage(page, 'Copied Image URL!');
+  await expectMessage(page, 'Image URL copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     await address.inputValue(),
   );
@@ -99,7 +99,7 @@ test('leaves when the image expires', async ({ page, user }) => {
 
 test('changes an image', async ({ page, user }) => {
   const { id } = await user.client.uploadOk(await makePng(), 'holiday.png');
-  const title = page.getByRole('textbox', { name: 'Title' });
+  const title = page.getByRole('textbox', { name: 'Image name' });
 
   await logIn(page, user.client);
   await page.goto(`view/${id}`);
@@ -146,7 +146,7 @@ test('makes customized links', async ({ page, user }) => {
   await page.goto(`view/${id}`);
   await clickImageAction(page, 'Customize image');
   await dialog.getByRole('spinbutton', { name: 'Width' }).fill('32');
-  await dialog.getByRole('switch', { name: 'Greyscale' }).click();
+  await dialog.getByRole('switch', { name: 'Grayscale' }).click();
   const link = dialog.getByRole('textbox', { name: 'Customized image URL' });
   await expect(link).toHaveValue(/greyscale=/);
 
@@ -168,7 +168,7 @@ test('only lets others look at an image', async ({ page, user }) => {
   for (const action of ['Download the image', 'Share image']) {
     await expect(page.getByRole('button', { name: action })).toBeVisible();
   }
-  for (const action of ['Add to an album', 'Edit image', 'Delete image']) {
+  for (const action of ['Manage albums', 'Edit image', 'Delete image']) {
     await expect(page.getByRole('button', { name: action })).toBeHidden();
   }
 });
@@ -181,7 +181,7 @@ test('asks before a deletion link deletes the image', async ({
   const link = `delete/${image.id}/${image.delete_key}`;
 
   await page.goto(link);
-  await page.getByRole('button', { name: 'Keep it' }).click();
+  await page.getByRole('button', { name: 'Keep image' }).click();
   await expect(page.getByRole('heading', { name: 'holiday' })).toBeVisible();
 
   await page.goto(link);

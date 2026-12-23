@@ -115,18 +115,18 @@ export function ServerSettingEnvName(setting: ServerSetting): string {
 const PositiveInt = (max: number, min = 1) =>
   z
     .string()
-    .regex(/^\d{1,12}$/, 'Should be a whole number')
+    .regex(/^\d{1,12}$/, 'Enter a whole number')
     .refine((value) => {
       const number = Number(value);
       return number >= min && number <= max;
-    }, `Should be between ${min} and ${max}`);
+    }, `Enter a number from ${min} to ${max}`);
 
 const IpOrRange =
   /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-fA-F:]*:[0-9a-fA-F:.]*)(\/\d{1,3})?$/;
 // Names for common ranges that the proxy handling understands
 const NamedRanges = ['loopback', 'linklocal', 'uniquelocal'];
 
-const Bool = z.enum(['true', 'false'], { error: 'Should be true or false' });
+const Bool = z.enum(['true', 'false'], { error: 'Enter true or false' });
 // Characters a scope may have, RFC 6749 section 3.3
 const ScopeToken = /^[\x21\x23-\x5b\x5d-\x7e]+$/;
 
@@ -168,17 +168,20 @@ export const ServerSettingValidators: {
   [ServerSetting.S3Endpoint]: IsHttpUrl(),
   [ServerSetting.S3Region]: z
     .string()
-    .regex(/^[a-zA-Z0-9-]{1,64}$/, 'Invalid region'),
+    .regex(/^[a-zA-Z0-9-]{1,64}$/, 'Use up to 64 letters, digits, or hyphens'),
   [ServerSetting.S3Bucket]: z
     .string()
     .regex(
       /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/,
-      'Bucket names are 3 to 63 lowercase letters, digits, dots and dashes',
+      'Use 3–63 lowercase letters, digits, dots, or hyphens. Start and end with a letter or digit',
     ),
   [ServerSetting.S3Prefix]: z
     .string()
     .max(256)
-    .regex(/^[^\s\\]*$/, 'Invalid prefix'),
+    .regex(
+      /^[^\s\\]*$/,
+      'Use up to 256 characters without spaces or backslashes',
+    ),
   [ServerSetting.S3ForcePathStyle]: Bool,
   [ServerSetting.S3AccessKeyId]: z
     .string()
@@ -229,7 +232,7 @@ export const ServerSettingValidators: {
           .every(
             (entry) => IpOrRange.test(entry) || NamedRanges.includes(entry),
           ),
-      'Enter true, false, or comma-separated addresses and ranges',
+      'Enter true, false, or a comma-separated list of IP addresses and ranges',
     ),
   [ServerSetting.HostOverride]: IsHttpUrl(),
 
@@ -256,7 +259,7 @@ export const ServerSettingValidators: {
     .regex(/^[^\x00-\x1f\x7f]{1,64}$/, 'Use no more than 64 characters'),
   [ServerSetting.OidcUsernameClaim]: z
     .string()
-    .regex(/^\S{1,256}$/, 'Invalid claim name'),
+    .regex(/^\S{1,256}$/, 'Use up to 256 characters without spaces'),
   [ServerSetting.OidcAutoRegister]: Bool,
   [ServerSetting.OidcAutoLaunch]: Bool,
   [ServerSetting.PasswordLogin]: Bool,

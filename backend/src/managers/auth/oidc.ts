@@ -61,7 +61,7 @@ export function DescribeOidcError(e: unknown, issuer: string): string {
       cause?.attribute === 'issuer' &&
       typeof cause?.body?.issuer === 'string'
     ) {
-      return `The provider says its issuer is "${cause.body.issuer}", use exactly that`;
+      return `Use the exact issuer URL reported by the provider: "${cause.body.issuer}"`;
     }
   }
   const error = e as any;
@@ -79,7 +79,7 @@ export function DescribeOidcError(e: unknown, issuer: string): string {
     return `The certificate of ${new URL(issuer).host} is not valid`;
   }
   if (e instanceof client.ResponseBodyError) {
-    return `The provider refused: ${e.error_description ?? e.error}`;
+    return `The provider rejected the request: ${e.error_description ?? e.error}`;
   }
   // Fetch only says it failed, the cause says why
   const message = error?.cause?.message ?? error?.message ?? String(e);

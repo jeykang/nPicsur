@@ -1,65 +1,64 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 ### New
 
-- Upload several images at once by choosing, dropping, or pasting them. Picsur lists the links when they are done, and says why a file was refused.
+- Choose, drop, or paste [several images at once](README.md#what-happens-when-i-upload-several-images). Picsur uploads them one at a time. If the server rate-limits a batch, Picsur waits 15 seconds and retries the same file. The results show a link for each successful upload and a reason for each failure.
 
-### Changed
+### Upgrading
 
-- API keys can no longer create API keys, create or change users, or change roles or server settings. Scripts that do any of these need a login token. See the [API documentation](README.md#api).
-- New passwords can be up to 72 bytes long. Anything after that was never checked when logging in. Longer existing passwords still work.
-- New usernames must differ from existing ones in more than case. Existing users keep their names.
-- The API refuses unknown roles when creating or changing users, and changes to a username. It used to ignore the new username and report success.
-- Image names can be up to 255 characters long. Uploads with longer file names are shortened.
-- CLI commands refuse options and arguments they do not know.
-- Image conversion workers are written in Rust instead of JavaScript, and no longer use sharp. They produce the same images, apart from the fixes for `greyscale`, `negative`, and APNG below. Versions converted before the update stay as they are while they are in use. `SHARP_*` variables have no effect; `VIPS_*` variables still work.
-- Building Picsur without Docker also requires Rust. To run it, keep the development dependencies installed, or install libvips 8.18 or newer before building it. See [Development](README.md#development).
-
-### Fixed
-
-- Uploads to an S3 bucket that stops answering fail after about a minute, and no longer block the rest of the API while they wait.
-- Visitors whose account was deleted while they were logged in can use the site as a guest and log in again. Every page used to fail for them.
-- Mistyping `--dry-run` in a cleanup command no longer deletes files.
-- The role editor shows the permissions of custom roles, so they can be removed too. A role that could not be loaded can no longer be saved without its permissions.
-- Images that expire in more than 24 days no longer disappear from **My images**.
-- Leaving the page during an upload no longer brings you back to it.
-- The browser's Back button shows the previous page of the gallery and of albums.
-- Page buttons match the number of results after a search.
-- Screen readers say what icon buttons do, for example in the header, on the image page, and in the tables of users and roles. They used to announce many of them only as "button".
-- Removing the last image on a page of an album shows the page before it instead of an empty album.
-- **My images** is only shown to users who have permission to manage images.
-- The API keys page no longer lists the keys of all users when it loads slowly for an admin.
-- Images load when Picsur is opened by its IPv6 address.
-- The site asks for the server info again when the first request for it fails.
-- Converted images that are in use are kept when `PICSUR_REMOVE_DERIVATIVES_AFTER` is less than a day.
-- `greyscale=true` works when converting to QOI, BMP, TGA, ICO, or APNG. It used to cause an internal server error.
-- Animations keep their transparency when `greyscale=true` is combined with rotating or flipping them.
-- `negative=true` inverts only the colours of an image, and no longer its transparency. Previously, opaque images with an alpha channel (such as many screenshots) became fully transparent, or black when converted to JPEG or TIFF; ICO and APNG versions of images without an alpha channel (such as JPEGs) also became fully transparent.
-- Doubling the size of an APNG with a single frame no longer cuts off half of its WebP and GIF versions.
-- An empty `PICSUR_PORT` means the default port instead of a random one. Limits that are not a number, such as `PICSUR_MAX_FILE_SIZE=50MB`, are reported in the log.
-- Invalid characters in requests, and creating the same user or role twice at once, no longer cause internal server errors.
-- Gallery and album pages no longer repeat or skip images that were added at the same moment.
-- Several errors that got lost are logged.
-
-### Faster
-
-- Images are sent to any number of viewers at once when they need no conversion. Viewers used to wait for each other.
-- The image page asks for one of a few sizes instead of the exact width of the window, so more visitors share a converted version. When an image has 50 converted versions, a new one replaces the one that was unused the longest. New ones used to be converted again for every request.
-- Showing an image that is already converted takes two database queries, or three with an API key, instead of five to eight. Picsur needs about half the processor time for it, and Postgres about a third less. Changes to users, roles, and permissions still take effect on the next request.
-- Image conversion workers start and convert faster. They stop after 30 seconds without conversions. When a new one has to start first, a 100 px thumbnail of a Full HD PNG takes about 60 ms instead of 220 ms. Thumbnails of a 12 MP photo uploaded as HEIC or AVIF, which Picsur stores as QOI, take about 30% less time, and thumbnails of JPEG and PNG images about 5% less. These times, and the memory use below, were measured on 4 CPU cores, but not with the Docker image's own build of libvips, so they can differ there.
-
-### Lighter
-
-- Image conversion workers use less memory. With 8 requests at a time for different sizes of a 12 MP JPEG, Picsur and its workers together peak at about 360 MB instead of 440 MB. For a 12 MP photo stored as QOI, the peak is about 830 MB instead of 1,060 MB.
+- **Check scripts that use API keys.** Creating a key, creating or updating a user, changing role permissions, and saving server settings now require a login token, even for administrators. Setting a password and linking an OpenID Connect account already required one. See the [list of affected routes](README.md#authentication).
+- New passwords can contain up to 72 UTF-8 bytes. Longer existing passwords still work, but only the first 72 bytes count.
+- Picsur now checks new usernames for duplicates regardless of capitalization. Existing accounts keep their names. The API now rejects attempts to rename a user or assign an unknown role.
+- Image names are limited to 255 UTF-16 code units. On upload, Picsur removes the final file extension and shortens longer names to fit.
+- The CLI rejects unknown options and arguments. A typo in `--dry-run` now stops a cleanup command before it can delete files.
+- A Rust worker now calls libvips directly to convert images. `SHARP_*` settings no longer apply. `VIPS_*` settings still work. Picsur keeps existing cached versions, so the conversion fixes below apply when it generates a new version.
+- **Building from source requires Rust.** Install libvips 8.18 or newer before building, or keep the development dependencies installed so the worker can use the bundled library. See [Development](README.md#development).
 
 ### Security
 
-- Fixed a crash when an API key was deleted while it was in use. Any user who could create API keys could stop the server this way.
-- A leaked API key can no longer be used to gain access that outlasts it, see above.
-- The HTML link of an image escapes the name of the image.
-- Picsur no longer tells browsers to require HTTPS for all subdomains of its address (HSTS). Browsers [replace the old rule](https://www.rfc-editor.org/rfc/rfc6797#section-8.1) on their next visit.
+- Someone with a leaked API key can no longer use it to create a second key or set a password that still works after you revoke the key.
+- Deleting an API key while a request is using it no longer crashes the server.
+- Picsur escapes image names in the HTML you can copy to embed an image.
+- Picsur’s HTTP Strict Transport Security (HSTS) policy now covers only its own host. Browsers [replace the previous rule](https://www.rfc-editor.org/rfc/rfc6797#section-8.1) on the next HTTPS visit.
+
+### Web app
+
+- The interface and documentation explain upload limits, image visibility, expiry, and how to protect API keys and ShareX configurations. Screen readers can now identify icon buttons in the header, image viewer, and administration tables.
+- Leaving the upload page while an upload is in progress no longer sends you back when it finishes.
+- The Back button returns to the previous gallery or album page. Page counts update after a search, and images uploaded at the same time no longer repeat or disappear across pages.
+- Removing the last image on an album page takes you to the preceding page if one exists.
+- **My images** appears only if you can manage images. Images with more than 24 days left before expiry now stay visible.
+- The role editor shows custom roles’ permissions and prevents you from accidentally clearing them if the role fails to load.
+- Administrators opening their own API key list no longer see entries for other users while the page loads.
+- If your account is deleted while you’re logged in, you can browse as a guest or log in again.
+- Images load when you access Picsur at an IPv6 address. The app retries the initial server information request if it fails.
+
+### Image conversion
+
+- `greyscale=true` now works for QOI, BMP, TGA, ICO, and APNG. Rotating or flipping a grayscale animation preserves transparency.
+- `negative=true` now inverts only colors. Previously, inverting an image with an alpha channel could turn it transparent or produce a black JPEG or TIFF. Even images without an alpha channel could turn transparent when inverted and saved as ICO or APNG.
+- Doubling the size of a single-frame APNG no longer crops its WebP or GIF output.
+
+### Server fixes
+
+- If an S3 bucket stops responding, uploads time out after about a minute. Other API requests can continue in the meantime.
+- Picsur keeps converted images in active use even when `PICSUR_REMOVE_DERIVATIVES_AFTER` is less than a day.
+- An empty `PICSUR_PORT` selects the default port. Picsur logs invalid numeric limits, such as `PICSUR_MAX_FILE_SIZE=50MB`, and reports more errors that previously went unlogged.
+- Invalid characters in requests and simultaneous attempts to create the same user or role no longer cause internal server errors.
+
+### Performance
+
+- Picsur can serve the same image to multiple viewers in parallel when no conversion is needed.
+- The viewer requests a standard image width so more viewers can share a cached copy. Once an image has 50 converted versions, a new version replaces the least recently used one.
+- Serving a cached version takes two database queries, or three with an API key, down from five to eight. In project tests, Picsur used about half as much CPU time per view and Postgres used about a third less. Permission and account changes still take effect on the next request.
+
+The project measured the following changes on four CPU cores with a different libvips build from the Docker image. Results in Docker may vary.
+
+- Workers stop after 30 seconds of inactivity. Starting a worker and making a 100 px thumbnail of a Full HD PNG took about 60 ms, down from 220 ms.
+- Thumbnails of 12 MP HEIC or AVIF photos stored as QOI took about 30% less time to generate. JPEG and PNG thumbnails took about 5% less time.
+- With eight simultaneous requests for different sizes of a 12 MP photo, peak memory use for Picsur and its workers fell from about 440 MB to 360 MB for JPEG and from 1,060 MB to 830 MB for QOI.
 
 ## 0.7.4
 

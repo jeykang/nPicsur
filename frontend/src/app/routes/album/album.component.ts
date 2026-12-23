@@ -182,11 +182,14 @@ export class AlbumComponent implements OnInit {
     const link = `${this.infoService.getHostname(true)}/album/${this.id}`;
     if (!(await this.clipboard.copy(link))) {
       return this.errorService.showFailure(
-        Fail(FT.Internal, 'Failed to copy the link to the clipboard'),
+        Fail(
+          FT.Internal,
+          'Couldn’t copy the album link. Check your clipboard permissions',
+        ),
         this.logger,
       );
     }
-    this.errorService.success('Link copied to clipboard');
+    this.errorService.success('Album link copied');
   }
 
   async rename() {
@@ -211,8 +214,8 @@ export class AlbumComponent implements OnInit {
   async deleteAlbum() {
     if (this.album === null) return;
     const pressed = await this.dialogService.showDialog({
-      title: `Delete ${this.album.name}?`,
-      description: 'Images in this album will be kept.',
+      title: `Delete the album “${this.album.name}”?`,
+      description: 'The images will stay in Picsur.',
       buttons: [
         { name: 'cancel', text: 'Cancel' },
         { name: 'delete', text: 'Delete', color: 'warn' },

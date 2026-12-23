@@ -107,8 +107,9 @@ export class SettingsRolesComponent implements OnInit, AfterViewInit {
 
   async deleteRole(role: ERole) {
     const pressedButton = await this.dialogService.showDialog({
-      title: `Delete ${role.name}?`,
-      description: 'This cannot be undone.',
+      title: `Delete the role “${role.name}”?`,
+      description:
+        'Users with this role will lose any permissions they receive only from it.',
       buttons: [
         {
           name: 'cancel',

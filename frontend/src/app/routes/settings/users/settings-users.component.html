@@ -64,7 +64,7 @@
   [showFirstLastButtons]="bootstrapService.isNotMobile() | async"
   [hidePageSize]="bootstrapService.isMobile() | async"
   [length]="totalUsers"
-  aria-label="Select page of users"
+  aria-label="User pages"
   (page)="updateSubject.next($event)"
 >
 </mat-paginator>
@@ -73,5 +73,5 @@
   aria-label="Add a user"
   (click)="addUser()"
   icon="person_add"
-  tooltip="Create a new user"
+  tooltip="Add a user"
 ></fab>

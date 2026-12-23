@@ -207,7 +207,9 @@ export class SettingsServerComponent implements OnInit, OnDestroy {
       state?.env_set &&
       (!state.saved || this.useEnv.has(key) || this.removeSecrets.has(key));
     return [
-      ServerSettingUI[key].helpText,
+      key === ServerSetting.OidcAutoLaunch
+        ? `Open ${this.infoService.basePath}/user/login?local to skip the redirect`
+        : ServerSettingUI[key].helpText,
       fromEnv ? `Set with ${state.env}` : undefined,
     ]
       .filter((part) => part !== undefined)
@@ -483,7 +485,9 @@ export class SettingsServerComponent implements OnInit, OnDestroy {
     if (HasFailed(result)) {
       return this.errorService.showFailure(result, this.logger);
     }
-    this.errorService.success(`Provider connection verified: ${result.issuer}`);
+    this.errorService.success(
+      `Loaded provider details from ${result.issuer}. Save, restart, and log in to verify the setup`,
+    );
   }
 
   async promptRestart() {
@@ -535,7 +539,7 @@ export class SettingsServerComponent implements OnInit, OnDestroy {
 
     if (result.restart_error !== null) {
       this.errorService.warn(
-        'Restart failed. Previous settings restored',
+        'Picsur reverted the settings that required a restart',
         this.logger,
       );
       return;
@@ -576,7 +580,7 @@ export class SettingsServerComponent implements OnInit, OnDestroy {
       case 'PICSUR_ENCRYPTION_KEY':
         return this.settings?.encryption_key === 'database'
           ? 'Generated and stored in the database'
-          : 'No key; secrets cannot be saved';
+          : 'No encryption key. Saving secrets is disabled';
       default:
         return 'Default';
     }
@@ -629,8 +633,8 @@ export class SettingsServerComponent implements OnInit, OnDestroy {
       if (wasRunning && storage.migration.error === null) {
         this.errorService.success(
           storage.migration.stopped
-            ? 'Stopped moving images'
-            : 'Image migration complete',
+            ? 'Move stopped. Files already moved stay at their destination'
+            : 'Finished moving image files',
         );
       }
     }
@@ -723,7 +727,7 @@ export class SettingsServerComponent implements OnInit, OnDestroy {
         bytes === null ||
         !ServerSettingValidators[key].safeParse(bytes).success
       ) {
-        return { error: 'Enter a size in MB, e.g. 128' };
+        return { error: 'Enter a size in MB (1,024 bytes to 100 GB)' };
       }
       return null;
     }

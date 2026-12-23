@@ -51,7 +51,7 @@ export class JwtConfigService implements JwtOptionsFactory {
     if (envSecret !== undefined) {
       if (envSecret.length < 32) {
         this.logger.warn(
-          'PICSUR_JWT_SECRET is shorter than 32 characters, which makes it easier to guess, and whoever knows it can log in as anyone. Use a long random value, or leave it out to have one generated.',
+          'PICSUR_JWT_SECRET is shorter than 32 characters. Anyone who knows it can impersonate users. Use a long random value or unset it to let Picsur generate one.',
         );
       }
       return envSecret;
@@ -63,10 +63,12 @@ export class JwtConfigService implements JwtOptionsFactory {
       await this.stateDb.set(JwtSecretState, generateRandomString(64));
       secret = ThrowIfFailed(await this.stateDb.get(JwtSecretState));
       if (secret === null) {
-        throw new Error('Could not keep a secret to sign logins with');
+        throw new Error(
+          'Could not load or save the login token signing secret',
+        );
       }
       this.logger.log(
-        'Generated a secret to sign logins with, it is kept in the database',
+        'Generated and stored the login token signing secret in the database',
       );
     }
     return secret;

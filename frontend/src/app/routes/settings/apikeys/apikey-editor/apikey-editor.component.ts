@@ -56,6 +56,6 @@ export class SettingsApiKeyEditorComponent {
       return 'Use no more than 255 characters';
     }
 
-    return 'Unknown error';
+    return 'Enter a valid API key name';
   }
 }

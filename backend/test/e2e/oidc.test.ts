@@ -174,7 +174,9 @@ describe.skipIf(loginFromEnv)('logging in with OpenID Connect', () => {
   it('does not let someone without an account in', async () => {
     const res = await loginAs({ sub: 'stranger', preferred_username: 'who' });
     expectFailure(res, 403);
-    expect(res.json.data.message).toContain('is not linked to an account here');
+    expect(res.json.data.message).toContain(
+      'is not linked to a Picsur account',
+    );
   });
 
   it('links a login to an account, which can then log in with it', async () => {

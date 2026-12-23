@@ -13,7 +13,7 @@
 
   <ng-container matColumnDef="key">
     <mat-header-cell class="d-none d-md-flex" *matHeaderCellDef>
-      Key
+      Key ending
     </mat-header-cell>
     <mat-cell class="d-none d-md-flex" *matCellDef="let apikey">
       <code>…{{ apikey.key_hint }}</code>
@@ -43,7 +43,7 @@
     <mat-cell *matCellDef="let apikey">
       <button
         mat-icon-button
-        [attr.aria-label]="'Delete ' + apikey.name"
+        [attr.aria-label]="'Delete API key ' + apikey.name"
         (click)="deleteApiKey(apikey.id)"
       >
         <mat-icon fontSet="material-icons-outlined" class="icon-red">
@@ -64,14 +64,14 @@
   [showFirstLastButtons]="bootstrapService.isNotMobile() | async"
   [hidePageSize]="bootstrapService.isMobile() | async"
   [length]="totalApiKeys"
-  aria-label="Select page of API keys"
+  aria-label="API key pages"
   (page)="updateSubject.next($event)"
 >
 </mat-paginator>
 
 <fab
-  aria-label="Add an API key"
+  aria-label="Create an API key"
   (click)="addApiKey()"
   icon="add"
-  tooltip="Create a new API key"
+  tooltip="Create an API key"
 ></fab>

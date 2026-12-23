@@ -6,7 +6,7 @@ import { ParseImageId } from 'picsur-shared/dist/util/image-id';
 export class ImageIdPipe implements PipeTransform<string, string> {
   transform(value: string): string {
     const id = ParseImageId(value);
-    if (id === null) throw Fail(FT.UsrValidation, 'Invalid image id');
+    if (id === null) throw Fail(FT.UsrValidation, 'Invalid image ID');
     return id;
   }
 }

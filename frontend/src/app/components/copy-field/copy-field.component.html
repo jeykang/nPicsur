@@ -14,13 +14,18 @@
     <button
       mat-icon-button
       matSuffix
-      [attr.aria-label]="'Hide'"
+      [attr.aria-label]="(hidden ? 'Show ' : 'Hide ') + label"
       (click)="toggleHide()"
     >
       <mat-icon>{{ hidden ? 'visibility_off' : 'visibility' }}</mat-icon>
     </button>
   }
-  <button mat-icon-button matSuffix [attr.aria-label]="'Copy'" (click)="copy()">
+  <button
+    mat-icon-button
+    matSuffix
+    [attr.aria-label]="'Copy ' + label"
+    (click)="copy()"
+  >
     <mat-icon>content_copy</mat-icon>
   </button>
 </mat-form-field>

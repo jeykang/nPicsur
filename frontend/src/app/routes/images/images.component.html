@@ -1,5 +1,5 @@
 <div class="heading">
-  <h1>Your images</h1>
+  <h1>My images</h1>
   @if (!selecting) {
     <button mat-stroked-button (click)="startSelecting()">SELECT</button>
   }
@@ -14,7 +14,7 @@
     class="col-12 col-sm-4 col-md-6 col-xl-3"
     appearance="outline"
   >
-    <mat-label>Stored as</mat-label>
+    <mat-label>Stored format</mat-label>
     <mat-select
       [value]="search.format"
       (selectionChange)="setSearch({ format: $event.value })"
@@ -60,13 +60,13 @@
 @if (selecting) {
   <mat-card class="selection">
     <span class="count">{{ selected.size }} selected</span>
-    <button mat-button (click)="selectAll()">ALL ON THIS PAGE</button>
+    <button mat-button (click)="selectAll()">SELECT ALL ON PAGE</button>
     <button
       mat-button
       [disabled]="selected.size === 0 || busy"
       (click)="addToAlbum()"
     >
-      ALBUM
+      ALBUMS
     </button>
     <button
       mat-button
@@ -86,9 +86,9 @@
 
 @if (images !== null && images.length <= 0) {
   @if (searching) {
-    <h2 class="text-center">No images match</h2>
+    <h2 class="text-center">No images match your filters</h2>
     <p class="text-center">
-      <button mat-stroked-button (click)="clearSearch()">SHOW ALL</button>
+      <button mat-stroked-button (click)="clearSearch()">CLEAR FILTERS</button>
     </p>
   } @else {
     <h2 class="text-center">No images yet.</h2>
@@ -133,7 +133,7 @@
                 <button mat-stroked-button (click)="viewImage(image)">
                   VIEW
                 </button>
-                <button mat-button (click)="addToAlbum(image)">ALBUM</button>
+                <button mat-button (click)="addToAlbum(image)">ALBUMS</button>
                 <button mat-button color="warn" (click)="deleteImage(image)">
                   DELETE
                 </button>

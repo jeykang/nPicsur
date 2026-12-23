@@ -26,10 +26,7 @@ export class LocalAuthStrategy extends PassportStrategy(Strategy, 'local') {
 
   async validate(username: unknown, password: unknown): AsyncFailable<EUser> {
     if (!this.loginConfig.password) {
-      throw Fail(
-        FT.Permission,
-        'Logging in with a password is turned off on this server',
-      );
+      throw Fail(FT.Permission, 'Password login is disabled on this server');
     }
 
     // Nothing has checked the body yet. The rules for new passwords do not

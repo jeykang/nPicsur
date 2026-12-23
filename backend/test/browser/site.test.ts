@@ -65,8 +65,8 @@ test('opens every page for a user', async ({ page, user }) => {
   await openPages(page, {
     '': 'Upload images',
     ...(await imagePages(user.client)),
-    images: 'Your images',
-    albums: 'Your albums',
+    images: 'My images',
+    albums: 'My albums',
     'settings/general': 'Preferences',
     'settings/account': 'Account',
     'settings/apikeys': 'API keys',
@@ -102,7 +102,7 @@ test('recovers when the server was away', async ({ page }) => {
   await page.route('**/api/**', (route) => route.abort());
   await page.goto('gallery');
   await expect(
-    page.getByRole('heading', { name: 'Picsur could not be loaded' }),
+    page.getByRole('heading', { name: 'Couldn’t load Picsur' }),
   ).toBeVisible();
   await page.unrouteAll();
   await page.getByRole('button', { name: 'TRY AGAIN' }).click();

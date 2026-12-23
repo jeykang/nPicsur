@@ -62,7 +62,8 @@ function ApiFailure(type: string, message: string): Failure {
 // proxy in front of it
 function DescribeStatus(status: number): string {
   if (status === 413) return 'The file is too large';
-  if (status >= 502 && status <= 504) return 'The server cannot be reached';
+  if (status >= 502 && status <= 504)
+    return 'The server is unavailable. Try again later';
   return `The server returned status ${status}`;
 }
 
@@ -114,7 +115,11 @@ export class ApiService {
     const validateResult = sendSchema.safeParse(data);
     if (!validateResult.success) {
       return CreateFailedRunningRequest(
-        Fail(FT.SysValidation, 'Something went wrong', validateResult.error),
+        Fail(
+          FT.SysValidation,
+          'Check the information you entered and try again',
+          validateResult.error,
+        ),
       );
     }
 
@@ -166,7 +171,7 @@ export class ApiService {
       if (!validateResult.success) {
         return Fail(
           FT.SysValidation,
-          'Something went wrong',
+          'The server returned an unexpected response',
           validateResult.error,
         );
       }

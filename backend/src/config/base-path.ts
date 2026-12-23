@@ -15,7 +15,7 @@ export function ParseBasePath(value: string | undefined): string {
   for (const segment of segments) {
     if (!Segment.test(segment) || segment === '.' || segment === '..') {
       throw new Error(
-        `${BasePathEnv} must be a path like /picsur, not "${value}"`,
+        `Invalid ${BasePathEnv} segment "${segment}". Use letters, digits, or -._~ and avoid empty segments, "." and ".."`,
       );
     }
   }
@@ -24,7 +24,7 @@ export function ParseBasePath(value: string | undefined): string {
   // frontend's fonts are in media, where Angular puts what its styles use.
   if (['api', 'i', 'assets', 'media'].includes(segments[0])) {
     throw new Error(
-      `${BasePathEnv} must not start with /api, /i, /assets or /media; choose a path like /picsur`,
+      `The first segment of ${BasePathEnv} cannot be api, i, assets, or media. Choose a path such as /picsur`,
     );
   }
   return '/' + segments.join('/');

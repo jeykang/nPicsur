@@ -52,7 +52,7 @@ export class RoleDbService {
     if (HasFailed(roleToModify)) return roleToModify;
 
     if (UndeletableRolesList.includes(roleToModify.name)) {
-      return Fail(FT.Permission, 'Cannot delete system role');
+      return Fail(FT.Permission, 'System roles cannot be deleted');
     }
 
     try {
@@ -114,7 +114,7 @@ export class RoleDbService {
     if (HasFailed(roleToModify)) return roleToModify;
 
     if (!allowImmutable && ImmutableRolesList.includes(roleToModify.name)) {
-      return Fail(FT.Permission, 'Cannot modify immutable role');
+      return Fail(FT.Permission, 'This role cannot be edited');
     }
 
     // If the permission are missing a role specified in RolePermissionsLocks[roleToModify.name], fail

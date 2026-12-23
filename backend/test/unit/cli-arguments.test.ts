@@ -86,6 +86,8 @@ describe('arguments of the command line tool', () => {
     expect(reason('storage')).toBe('Unknown command "storage"');
     expect(reason('storage delete')).toBe('Unknown command "storage delete"');
     expect(reason('constructor name')).toContain('Unknown command');
-    expect(reason('settings reset')).toBe('Say which settings to reset');
+    expect(reason('settings reset')).toBe(
+      'Specify at least one setting to reset',
+    );
   });
 });

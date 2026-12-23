@@ -102,7 +102,7 @@ export class SettingsAccountComponent implements OnInit {
       this.methods = { ...this.methods, password: true };
     this.errorService.success(
       hadPassword
-        ? 'Password changed. Other sessions logged out'
+        ? 'Password changed. You’re logged out of other sessions'
         : this.passwordLogin
           ? 'Password set. You can now use it to log in'
           : 'Password set',

@@ -240,6 +240,6 @@ export class ImageManageController {
   ): Promise<string> {
     // Both are validated, an uuid and 32 letters or digits
     res.header('Location', `${BasePath()}/delete/${params.id}/${params.key}`);
-    return 'Confirm deleting the image';
+    return 'Confirm image deletion';
   }
 }

@@ -5,14 +5,15 @@
 }
 
 @if (methods?.oidc; as oidc) {
-  <h2>Login with {{ oidc.provider }}</h2>
+  <h2>Log in with {{ oidc.provider }}</h2>
   @if (oidc.linked) {
     <p>
       Linked to your {{ oidc.provider }} account{{
         oidc.name ? ' (' + oidc.name + ')' : ''
       }}.
       @if (!passwordLogin) {
-        Enable password login before unlinking this account.
+        To unlink this account, you need a password and an administrator must
+        enable password login.
       } @else if (!hasPassword) {
         Set a password before unlinking it.
       }
@@ -44,9 +45,16 @@
 
 @if (hasPassword) {
   <h2>Change password</h2>
-  <p>This logs you out everywhere else.</p>
+  <p>Changing your password logs you out of other sessions.</p>
 } @else {
   <h2>Set a password</h2>
+  <p>Setting a password logs you out of other sessions.</p>
+}
+@if (!passwordLogin) {
+  <p>
+    Password login is disabled on this server. You’ll still need your provider
+    to log in.
+  </p>
 }
 
 <form (ngSubmit)="changePassword()">
@@ -125,7 +133,7 @@
       >
         {{
           loading
-            ? 'LOADING...'
+            ? 'PLEASE WAIT…'
             : hasPassword
               ? 'CHANGE PASSWORD'
               : 'SET PASSWORD'

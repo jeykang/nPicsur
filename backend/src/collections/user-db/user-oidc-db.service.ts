@@ -57,7 +57,7 @@ export class UserOidcDbService {
       return await this.repository.save(link);
     } catch (e) {
       if (IsUniqueViolation(e)) {
-        return Fail(FT.Conflict, 'One of these accounts is linked already');
+        return Fail(FT.Conflict, 'One of these accounts is already linked');
       }
       return Fail(FT.Database, e);
     }

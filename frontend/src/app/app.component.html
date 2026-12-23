@@ -18,8 +18,8 @@
       <div class="header-spacer"></div>
       @if (loadFailure) {
         <div class="grow-full container">
-          <h1>Picsur could not be loaded</h1>
-          <p>{{ loadFailure.getReason() }}. Trying again automatically.</p>
+          <h1>Couldn’t load Picsur</h1>
+          <p>{{ loadFailure.getReason() }}. Retrying automatically…</p>
           <button
             mat-raised-button
             color="primary"

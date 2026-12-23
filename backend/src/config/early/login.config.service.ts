@@ -61,14 +61,14 @@ export function BuildLoginConfig(
     };
   } else if (issuer !== undefined || clientId !== undefined) {
     problem =
-      'Logging in with OpenID Connect needs both an issuer (PICSUR_OIDC_ISSUER) and a client id (PICSUR_OIDC_CLIENT_ID), it is off until both are set';
+      'Set both the issuer URL (PICSUR_OIDC_ISSUER) and client ID (PICSUR_OIDC_CLIENT_ID) to enable OpenID Connect';
   }
 
   let password = ParseBool(setting(get, ServerSetting.PasswordLogin), true);
   if (!password && oidc === null) {
     password = true;
     problem ??=
-      'Password login (PICSUR_PASSWORD_LOGIN) can only be turned off when logging in with OpenID Connect is set up, it stays on until then';
+      'Password login stays enabled until you configure OpenID Connect. Set up a provider before disabling PICSUR_PASSWORD_LOGIN';
   }
 
   return { config: { password, oidc }, problem };

@@ -70,9 +70,9 @@ test('finds images by name', async ({ page, user }) => {
 
   await search.fill('haystack');
   await expect(
-    page.getByRole('heading', { name: 'No images match' }),
+    page.getByRole('heading', { name: 'No images match your filters' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'SHOW ALL' }).click();
+  await page.getByRole('button', { name: 'CLEAR FILTERS' }).click();
   await expect(search).toHaveValue('');
   await expect(pages).toHaveText(allPages);
 });

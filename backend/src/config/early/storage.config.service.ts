@@ -58,13 +58,13 @@ export function BuildStorageConfig(
   const s3 = BuildS3Config(get);
   if (driver === StorageDriver.S3 && s3 === null) {
     throw new Error(
-      'Storing images in S3 needs a bucket (PICSUR_S3_BUCKET) to store them in',
+      'Enter a bucket name (PICSUR_S3_BUCKET) to store images in S3',
     );
   }
   const filesystem = BuildFilesystemConfig(get);
   if (driver === StorageDriver.Filesystem && filesystem === null) {
     throw new Error(
-      'Storing images on disk needs a directory (PICSUR_STORAGE_PATH) to store them in',
+      'Enter a directory (PICSUR_STORAGE_PATH) to store images on disk',
     );
   }
   return { driver, s3, filesystem };
@@ -77,7 +77,7 @@ function BuildFilesystemConfig(
   if (!path) return null;
   if (!isAbsolute(path)) {
     throw new Error(
-      'The directory to store images in (PICSUR_STORAGE_PATH) should be a full path, like /picsur/images',
+      'Use an absolute path for PICSUR_STORAGE_PATH, such as /picsur/images',
     );
   }
   return { path: resolve(path) };
@@ -93,7 +93,7 @@ function BuildS3Config(
   const secretAccessKey = get(ServerSetting.S3SecretAccessKey);
   if (!!accessKeyId !== !!secretAccessKey) {
     throw new Error(
-      'Set both the S3 access key id and secret access key (PICSUR_S3_ACCESS_KEY_ID and PICSUR_S3_SECRET_ACCESS_KEY), or neither',
+      'Set both PICSUR_S3_ACCESS_KEY_ID and PICSUR_S3_SECRET_ACCESS_KEY, or leave both unset to use the AWS credential chain',
     );
   }
 

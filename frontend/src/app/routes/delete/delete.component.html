@@ -1,7 +1,11 @@
 <div class="content-border">
   <div class="centered">
     <h1>Delete this image?</h1>
-    <img class="preview" [src]="previewUrl" alt="The image to delete" />
+    <img
+      class="preview"
+      [src]="previewUrl"
+      alt="Preview of the image you’re about to delete"
+    />
     <p>This cannot be undone.</p>
     <div class="actions">
       <button
@@ -13,7 +17,7 @@
         Delete
       </button>
       <button mat-stroked-button [disabled]="busy" (click)="keep()">
-        Keep it
+        Keep image
       </button>
     </div>
   </div>

@@ -612,6 +612,28 @@ impl Image {
             .image()
     }
 
+    /// The bands of this image, followed by those of another one
+    pub fn join_bands(&self, other: &Self) -> Result<Self> {
+        let mut joined = ptr::null_mut();
+        // SAFETY: an ordinary call. The null terminates the empty list of
+        // optional arguments. If the call returns 0, `joined` is a reference
+        // that is ours.
+        let status = unsafe {
+            ffi::vips_bandjoin2(
+                self.image.as_ptr(),
+                other.image.as_ptr(),
+                &mut joined,
+                ptr::null::<c_char>(),
+            )
+        };
+        if status != 0 {
+            return Err(last_error());
+        }
+        Ok(Self {
+            image: NonNull::new(joined).ok_or("libvips did not return an image")?,
+        })
+    }
+
     /// The same image with changes to its metadata
     pub fn with_metadata(&self, change: impl FnOnce(&mut NewImage)) -> Result<Self> {
         let mut image = NewImage(self.operation(c"copy")?.image()?);

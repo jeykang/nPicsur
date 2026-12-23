@@ -247,6 +247,7 @@ mod tests {
     use super::*;
     use crate::codecs::test_images::{error, image, noise};
     use crate::frames::{Frames, Timing};
+    use crate::vips::Interpretation;
     use std::num::NonZeroU16;
 
     fn try_run(file: &[u8], from: FileType, to: FileType, options: &Options) -> Result<Vec<u8>> {
@@ -444,6 +445,90 @@ mod tests {
             assert_eq!(inverted.pixels[..3], [191, 127, 63], "{to:?}");
             // Nothing becomes transparent
             assert!(grey.is_opaque() && inverted.is_opaque(), "{to:?}");
+        }
+    }
+
+    /// The same pixels with inverted colours. The last channel is their alpha.
+    fn inverted(pixels: &[u8], channels: usize) -> Vec<u8> {
+        let mut pixels = pixels.to_vec();
+        for pixel in pixels.chunks_exact_mut(channels) {
+            for colour in &mut pixel[..channels - 1] {
+                *colour = 255 - *colour;
+            }
+        }
+        pixels
+    }
+
+    #[test]
+    fn inverts_images_but_not_their_transparency() {
+        // In grey when there are two channels
+        let png = |pixels: &[u8], channels| {
+            let image = image(30, 20, channels, pixels).into_image().unwrap();
+            let colours = match channels {
+                2 => Interpretation::B_W,
+                _ => Interpretation::SRGB,
+            };
+            let image = image.operation(c"copy").unwrap();
+            let image = image.set(c"interpretation", colours).image().unwrap();
+            save_png(&image, None).unwrap().to_vec()
+        };
+        let mut opaque = noise(30 * 20 * 4);
+        for alpha in opaque.iter_mut().skip(3).step_by(4) {
+            *alpha = 255;
+        }
+
+        let negative = Options {
+            negative: true,
+            ..Options::default()
+        };
+        let formats = [
+            FileType::Png,
+            FileType::Jpeg,
+            FileType::Webp,
+            FileType::Tiff,
+            FileType::Avif,
+            FileType::AnimatedWebp,
+            FileType::Gif,
+            FileType::Apng,
+        ];
+        for (name, pixels, channels) in [
+            ("opaque", opaque, 4),
+            ("transparent", noise(30 * 20 * 4), 4),
+            ("transparent grey", noise(30 * 20 * 2), 2),
+        ] {
+            let original = png(&pixels, channels);
+            let inverted = png(&inverted(&pixels, channels), channels);
+            // Opaque images can have an alpha channel too
+            assert_eq!(read(&original, FileType::Png).channels, 4);
+
+            for to in formats.into_iter().chain(STILL_FROM_PIXELS) {
+                let result = run(&original, FileType::Png, to, &negative);
+                let expected = run(&inverted, FileType::Png, to, &Options::default());
+                assert!(result == expected, "{name} to {to:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn inverts_animations_but_not_their_transparency() {
+        let animated = |pixels: &[u8]| animation(6, 4, pixels, &timing(&[100, 250, 70], 3));
+        let pixels = noise(6 * 4 * 4 * 3);
+        let (original, inverted) = (animated(&pixels), animated(&inverted(&pixels, 4)));
+        for to in [FileType::AnimatedWebp, FileType::Gif, FileType::Apng] {
+            // Frames that are turned are rendered twice, but only inverted once
+            for rotate in [0, 90] {
+                let options = Options {
+                    rotate,
+                    ..Options::default()
+                };
+                let negative = Options {
+                    negative: true,
+                    ..options.clone()
+                };
+                let result = run(&original, FileType::Apng, to, &negative);
+                let expected = run(&inverted, FileType::Apng, to, &options);
+                assert!(result == expected, "{to:?} turned by {rotate}");
+            }
         }
     }
 

@@ -273,6 +273,14 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
       .toBuffer();
     const cmyk = await sharp(jpeg).toColourspace('cmyk').jpeg().toBuffer();
     const deep = await sharp(png).toColourspace('rgb16').png().toBuffer();
+    // With an alpha channel, like the PNG they are made from
+    const grey = await sharp(png).toColourspace('b-w').png().toBuffer();
+    const frames = await sharp(await sharp(png).raw().toBuffer(), {
+      animated: true,
+      raw: { width: 300, height: 200, channels: 4, pageHeight: 100 },
+    })
+      .webp({ lossless: true })
+      .toBuffer();
 
     const cubic = { kernel: 'cubic', fit: 'fill' } as const;
     const cases: [Buffer, string, string, ConvertOptions, Sharp][] = [
@@ -318,7 +326,31 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
         'image:png',
         'image:avif',
         { noalpha: true, negative: true },
-        sharp(deep).removeAlpha().negate().avif(),
+        sharp(deep).removeAlpha().negate({ alpha: false }).avif(),
+      ],
+      [
+        png,
+        'image:png',
+        'image:webp',
+        { width: 100, negative: true },
+        sharp(png)
+          .resize(100, null, { kernel: 'cubic' })
+          .negate({ alpha: false })
+          .webp(),
+      ],
+      [
+        grey,
+        'image:png',
+        'image:jpeg',
+        { negative: true },
+        sharp(grey).negate({ alpha: false }).jpeg(),
+      ],
+      [
+        frames,
+        'anim:webp',
+        'anim:webp',
+        { negative: true },
+        sharp(frames, { animated: true }).negate({ alpha: false }).webp(),
       ],
       [
         gif,
@@ -334,7 +366,9 @@ describe.skipIf(inject('dockerImage') !== null)('conversion workers', () => {
         'anim:webp',
         'anim:gif',
         { negative: true },
-        sharp(webp, { animated: true }).negate().gif({ effort: 4 }),
+        sharp(webp, { animated: true })
+          .negate({ alpha: false })
+          .gif({ effort: 4 }),
       ],
     ];
     for (const [image, from, to, options, expected] of cases) {

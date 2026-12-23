@@ -321,7 +321,10 @@ export async function TestDiskStorage(
   try {
     await writeFile(test, content);
     if ((await readFile(test, 'utf8')) !== content) {
-      return Fail(FT.BadRequest, `Files in "${path}" do not read back right`);
+      return Fail(
+        FT.BadRequest,
+        `The test file in "${path}" changed after Picsur wrote it`,
+      );
     }
   } catch (e) {
     return failure(`Cannot store files in "${path}"`, e);
@@ -391,9 +394,9 @@ function IsNotFound(e: unknown): boolean {
 function DescribeError(e: unknown): string {
   const error = e as NodeJS.ErrnoException | null;
   if (error?.code === 'EACCES' || error?.code === 'EPERM') {
-    return `${error.code}, Picsur is not allowed to write there`;
+    return `${error.code}. Check that Picsur has write permission`;
   }
-  if (error?.code === 'ENOSPC') return `${error.code}, the disk is full`;
+  if (error?.code === 'ENOSPC') return `${error.code}. The disk is full`;
   if (e instanceof Error) return e.message;
   return String(e);
 }

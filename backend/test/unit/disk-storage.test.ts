@@ -190,7 +190,7 @@ describe('testing a directory', () => {
       await chmod(root, 0o500);
       const tested = await TestDiskStorage({ path: root });
       expect(HasFailed(tested) && tested.getReason()).toContain(
-        'not allowed to write there',
+        'Check that Picsur has write permission',
       );
     },
   );

@@ -43,9 +43,9 @@ const Success = (data: z.ZodType) =>
 const ParamDescriptions = new Map<unknown, string>([
   [
     ImageFullIdPipe,
-    'Image ID with a format extension (e.g. .png), or no extension for the original upload',
+    'Use the UUID or case-sensitive short ID with a format extension such as .png. Omit the extension to request a saved original.',
   ],
-  [ImageIdPipe, 'Image ID'],
+  [ImageIdPipe, 'Image UUID or case-sensitive short ID'],
 ]);
 
 const Methods: Partial<Record<RequestMethod, string>> = {
@@ -131,13 +131,14 @@ export class OpenApiService {
             type: 'http',
             scheme: 'bearer',
             bearerFormat: 'JWT',
-            description: 'Login token returned by /api/user/login',
+            description: 'Use data.jwt_token from POST /api/user/login.',
           },
           apikey: {
             type: 'apiKey',
             in: 'header',
             name: 'Authorization',
-            description: 'Use the header value: Api-Key <key>',
+            description:
+              'Set the Authorization header to `Api-Key <key>`. Routes marked “Does not accept API keys” require a login token for authenticated access.',
           },
         },
       },
@@ -273,7 +274,7 @@ export class OpenApiService {
       responses: {
         [String(status)]: this.answer(handler, status),
         default: {
-          description: 'Failed',
+          description: 'Request failed',
           content: {
             'application/json': {
               schema: ToJsonSchema(ApiErrorResponseSchema, 'output'),
@@ -295,7 +296,7 @@ export class OpenApiService {
   private answer(handler: object, status: number): Schema {
     if (status >= 300 && status < 400) {
       return {
-        description: 'Redirects',
+        description: 'Redirect to the URL in the Location header',
         headers: { Location: { schema: { type: 'string' } } },
       };
     }
@@ -315,7 +316,7 @@ export class OpenApiService {
     }
     if (Reflect.getMetadata('returns-image', handler) === true) {
       return {
-        description: 'The image',
+        description: 'Image file',
         content: {
           'image/*': { schema: { type: 'string', format: 'binary' } },
         },

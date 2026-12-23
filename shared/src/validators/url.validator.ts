@@ -12,4 +12,4 @@ export const IsHttpUrl = () =>
       } catch {
         return false;
       }
-    }, 'Invalid url, it should start with http:// or https://');
+    }, 'Enter a valid URL starting with http:// or https://');

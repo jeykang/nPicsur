@@ -356,13 +356,13 @@ If you set `PICSUR_PASSWORD_LOGIN` to `false` in Compose, remove that entry and 
 
 ## Upgrading from Picsur 0.5
 
-1. Back up the database, for example with `docker exec picsur_postgres pg_dump -U picsur picsur > picsur.sql`.
-2. Change the image to `ghcr.io/jeykang/npicsur:latest`, and start it. The database is upgraded automatically.
-3. Accounts and passwords stay as they are. If the admin password is still the old default `picsur`, Picsur warns about it in the log: change it in the settings.
+1. Stop Picsur with `docker compose stop picsur` and back up the database with `docker exec picsur_postgres pg_dump -U picsur picsur > picsur.sql`. These commands assume the service and container names from the example above.
+2. Change the Picsur image to `ghcr.io/jeykang/npicsur:latest` and run `docker compose up -d`. Picsur upgrades the database automatically.
+3. Existing accounts keep their passwords. If the admin account still uses the old default password `picsur`, change it immediately under Settings → Account.
 
-Changes to existing behavior:
+Review these changes before upgrading.
 
-- Deleting a user also deletes their images. To remove images left by users deleted in Picsur 0.5:
+- Deleting a user also deletes their images. Use the following commands to count and then remove images left behind by accounts deleted in Picsur 0.5.
 
   ```sh
   docker exec picsur node backend/dist/cli.js images delete-orphaned --dry-run
@@ -371,20 +371,20 @@ Changes to existing behavior:
 
 - Deletion links open a page that asks for confirmation. Links saved by ShareX keep working.
 - The public gallery starts empty. Users choose which images to include. The guest and user roles receive the “View the gallery” permission.
-- The token from `/api/user/me` is empty when authenticated with an API key. API keys are used directly instead.
-- API keys are shown only at creation. Existing keys and ShareX configs still work. Each new ShareX config gets its own key.
-- API keys cannot create other keys or change accounts, roles, or server settings. See [API](#api).
-- New passwords can be up to 72 bytes long. Longer existing passwords still work.
-- The image metadata (`/i/meta/:id`) only shows the uploader's id and username.
+- When you authenticate with an API key, `GET /api/user/me` returns an empty `data.token`. Send the API key with each request.
+- You can view a new API key only once. Existing keys and ShareX configurations still work. Each ShareX export creates a separate key.
+- Some actions now require a login token even for administrators. Check the [list of restricted routes](#authentication) if you maintain scripts.
+- New passwords are limited to 72 UTF-8 bytes. Longer existing passwords still work.
+- Image metadata (`/i/meta/:id`) includes image details and file types. The uploader’s profile is limited to their ID and username, or `null` if the account was deleted.
 - The statistics proxy (`/api/usage/report`) only accepts JSON.
 - System settings move to Settings → Server automatically. Saved values override environment variables, including `PICSUR_JWT_EXPIRY`. See [Configuration](#configuration).
 - Ackee tracking requires both a server URL and website ID. The separate enable switch has been removed.
 
 ## Upgrading Postgres
 
-Postgres 14 [reaches end of support](https://www.postgresql.org/support/versioning/) on 12 November 2026. Major upgrades require migrating the database ([Postgres documentation](https://www.postgresql.org/docs/current/upgrading.html)). Images stored in S3 stay in the bucket, keeping the database migration small.
+[Postgres 14 support](https://www.postgresql.org/support/versioning/) ended on November 12, 2026. A [major version upgrade](https://www.postgresql.org/docs/current/upgrading.html) requires migrating the database. The following example upgrades to Postgres 17 using the Compose service and container names above. Files stored on disk or in S3 stay in place and need separate backups.
 
-1. Stop Picsur and export the database:
+1. Stop Picsur and export the database to a SQL file.
 
    ```sh
    docker compose stop picsur
@@ -392,16 +392,17 @@ Postgres 14 [reaches end of support](https://www.postgresql.org/support/versioni
    ```
 
 2. Change the image to `postgres:17-alpine` and use a new volume, such as `picsur-data17:/var/lib/postgresql/data`. Declare it under `volumes:` too. Keep the same `POSTGRES_PASSWORD` and retain the old volume until you verify the upgrade.
-3. Start the new Postgres, and wait until `docker logs picsur_postgres` says `PostgreSQL init process complete`.
+3. Start Postgres and wait for the log to show that the database is ready to accept connections after initialization.
 
    ```sh
    docker compose up -d picsur_postgres
+   docker logs -f picsur_postgres
    ```
 
-4. Import the database, and start Picsur again:
+4. Press Ctrl+C to stop following the log. Import the backup, then start Picsur once the import succeeds.
 
    ```sh
-   docker exec -i picsur_postgres psql -U picsur -d picsur < picsur.sql
+   docker exec -i picsur_postgres psql -v ON_ERROR_STOP=1 -U picsur -d picsur < picsur.sql
    docker compose up -d
    ```
 
@@ -556,15 +557,15 @@ The [shared schemas](shared/src/dto/api) define the current API. The original pr
 
 Picsur was created by [Caramel](https://github.com/CaramelFur). This fork would not exist without the years of work that went into the original.
 
-Thanks from the original project to everyone who supported it:
+The original project thanked these donors.
 
-- @aldumil for once donating $5
-- @mcmastererp for monthly donating $2 from March 2024 to October 2024
-- @gander for monthly donating $5 from March 2024 to November 2024
-- @TheSameCat2 for monthly donating $5 from November 2023 to May 2024
-- @LordCrashWire for once donating $20
-- @chennin for monthly donating $4 from June 2023 to September 2024
-- @awg13 for once donating $10
+- @aldumil for donating $5
+- @mcmastererp for donating $2 a month from March 2024 to October 2024
+- @gander for donating $5 a month from March 2024 to November 2024
+- @TheSameCat2 for donating $5 a month from November 2023 to May 2024
+- @LordCrashWire for donating $20
+- @chennin for donating $4 a month from June 2023 to September 2024
+- @awg13 for donating $10
 
 ## License
 

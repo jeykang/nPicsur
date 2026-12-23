@@ -2,7 +2,7 @@
   <div class="row">
     <div class="col-12">
       <h1>
-        {{ image?.file_name ?? 'image' | truncate }}
+        {{ image?.file_name ?? 'Image' | truncate }}
       </h1>
     </div>
 
@@ -24,7 +24,7 @@
       <picsur-img
         class="uploadedimage"
         [src]="previewLink"
-        [alt]="image?.file_name ?? 'image'"
+        [alt]="image?.file_name ?? 'Image'"
       ></picsur-img>
     </div>
 
@@ -59,7 +59,10 @@
       <copy-field label="BBCode" [value]="imageLinks.bbcode"></copy-field>
     </div>
     <div class="col-md-6 col-12">
-      <copy-field label="Rst" [value]="imageLinks.rst"></copy-field>
+      <copy-field
+        label="reStructuredText"
+        [value]="imageLinks.rst"
+      ></copy-field>
     </div>
   </div>
 </div>

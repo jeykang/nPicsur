@@ -74,7 +74,7 @@ test('adds an image to an album, for others to see', async ({ page, user }) => {
 
   await logIn(page, user.client);
   await page.goto(`view/${id}`);
-  await clickImageAction(page, 'Add to an album');
+  await clickImageAction(page, 'Manage albums');
   await dialog.getByRole('checkbox', { name: 'Trips (0)' }).check();
   await expect(
     dialog.getByRole('checkbox', { name: 'Trips (1)' }),

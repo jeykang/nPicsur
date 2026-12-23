@@ -58,13 +58,16 @@ export class CopyFieldComponent {
 
   public async copy() {
     if (await this.clipboard.copy(this.value)) {
-      this.errorService.info(`Copied ${this.label}!`);
+      this.errorService.info(`${this.label} copied`);
       this.onCopy.emit(this.value);
       return;
     }
 
     return this.errorService.showFailure(
-      Fail(FT.Internal, 'Copying to clipboard failed'),
+      Fail(
+        FT.Internal,
+        'Couldn’t copy to the clipboard. Select the text and copy it manually',
+      ),
       this.logger,
     );
   }

@@ -52,7 +52,7 @@ export interface CustomizeDialogData {
   ],
 })
 export class CustomizeDialogComponent {
-  public sizeTooltip = 'Leave empty to keep original aspect ratio';
+  public sizeTooltip = 'Set just the width or height to keep the aspect ratio';
 
   public rotationOptions = [0, 90, 180, 270];
   public formatOptions: {

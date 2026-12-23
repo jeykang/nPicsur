@@ -52,7 +52,7 @@ export class DownloadService {
 
     closeDialog();
 
-    this.errorService.info('Image downloaded');
+    this.errorService.info('Download started');
   }
 
   public canShare(): boolean {
@@ -80,7 +80,7 @@ export class DownloadService {
   public async shareFile(url: string) {
     if (!this.canShare())
       return this.errorService.warn(
-        'Sharing is not supported on your device',
+        'Sharing is unavailable. Copy the image URL instead',
         this.logger,
       );
 
@@ -109,7 +109,7 @@ export class DownloadService {
     const canShare = navigator.canShare(shareObject);
     if (!canShare)
       return this.errorService.warn(
-        'Sharing is not supported on your device',
+        'Sharing is unavailable. Copy the image URL instead',
         this.logger,
       );
 
@@ -119,7 +119,11 @@ export class DownloadService {
       if (e instanceof DOMException && e.message === 'Share canceled') {
       } else {
         this.errorService.showFailure(
-          Fail(FT.Internal, 'Sharing failed!', e),
+          Fail(
+            FT.Internal,
+            'Couldn’t share the image. Try copying the image URL',
+            e,
+          ),
           this.logger,
         );
       }

@@ -18,7 +18,7 @@
 
     <div class="col-xl-2 col-md-3 col-sm-6 col-12">
       <mat-form-field [matTooltip]="sizeTooltip" subscriptSizing="dynamic">
-        <mat-label>Height</mat-label>
+        <mat-label>Height (px)</mat-label>
         <input
           matInput
           type="number"
@@ -35,7 +35,7 @@
         appearance="outline"
         [matTooltip]="sizeTooltip"
       >
-        <mat-label>Width</mat-label>
+        <mat-label>Width (px)</mat-label>
         <input matInput type="number" min="1" max="32767" [(ngModel)]="width" />
       </mat-form-field>
     </div>
@@ -53,39 +53,39 @@
 
     <div class="col-xl-2 col-md-3 col-sm-6 col-12">
       <mat-form-field subscriptSizing="dynamic">
-        <mat-label>Quality %</mat-label>
+        <mat-label>Quality (1–100)</mat-label>
         <input matInput type="number" min="1" max="100" [(ngModel)]="quality" />
       </mat-form-field>
     </div>
 
     <div class="col-xl-4 col-sm-6 col-12">
       <mat-slide-toggle [(ngModel)]="flipx">
-        Flip image horizontally
+        Flip horizontally
       </mat-slide-toggle>
     </div>
 
     <div class="col-xl-4 col-sm-6 col-12">
-      <mat-slide-toggle [(ngModel)]="flipy">
-        Flip image vertically
-      </mat-slide-toggle>
+      <mat-slide-toggle [(ngModel)]="flipy"> Flip vertically </mat-slide-toggle>
     </div>
 
     <div class="col-xl-4 col-sm-6 col-12">
-      <mat-slide-toggle [(ngModel)]="shrinkonly">Shrink only</mat-slide-toggle>
+      <mat-slide-toggle [(ngModel)]="shrinkonly"
+        >Prevent enlargement</mat-slide-toggle
+      >
     </div>
 
     <div class="col-xl-4 col-sm-6 col-12">
-      <mat-slide-toggle [(ngModel)]="greyscale">Greyscale</mat-slide-toggle>
+      <mat-slide-toggle [(ngModel)]="greyscale">Grayscale</mat-slide-toggle>
     </div>
 
     <div class="col-xl-4 col-sm-6 col-12">
       <mat-slide-toggle [(ngModel)]="noalpha">
-        Disable transparency
+        Remove transparency
       </mat-slide-toggle>
     </div>
 
     <div class="col-xl-4 col-sm-6 col-12">
-      <mat-slide-toggle [(ngModel)]="negative">Negative</mat-slide-toggle>
+      <mat-slide-toggle [(ngModel)]="negative">Invert colors</mat-slide-toggle>
     </div>
 
     <div class="col-12">

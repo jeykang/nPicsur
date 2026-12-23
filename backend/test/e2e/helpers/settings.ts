@@ -1,4 +1,4 @@
-import { Client, expectSuccess } from './client.js';
+import { expectSuccess, type ApiClient } from './api-client.js';
 
 // The server settings, as the settings page gets them
 
@@ -35,19 +35,21 @@ export function setting(settings: SettingsResponse, key: string): SettingState {
   return state;
 }
 
-export async function getSettings(client: Client): Promise<SettingsResponse> {
+export async function getSettings(
+  client: ApiClient,
+): Promise<SettingsResponse> {
   return expectSuccess(await client.get('/api/server/settings'));
 }
 
 export async function update(
-  client: Client,
+  client: ApiClient,
   values: Record<string, string | null>,
 ) {
   return client.post('/api/server/settings', { values });
 }
 
 // Restarts the server, and waits until it is back
-export async function restart(client: Client): Promise<SettingsResponse> {
+export async function restart(client: ApiClient): Promise<SettingsResponse> {
   const before = expectSuccess(await client.post('/api/server/restart'))
     .started_at as string;
 

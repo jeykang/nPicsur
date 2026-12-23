@@ -38,6 +38,10 @@ function settingByName(name: string): ServerSetting | null {
   return ServerSettingList.find((setting) => setting === key) ?? null;
 }
 
+function countLabel(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 function listSettings() {
   const saved = RunningStoredServerSettings();
   const width = Math.max(...ServerSettingList.map((key) => key.length)) + 2;
@@ -50,7 +54,7 @@ function listSettings() {
     let line: string;
     if (saved.has(key)) {
       line = `${show(saved.get(key)!)}, saved on the settings page`;
-      if (fromEnv !== undefined) line += `, before ${env}`;
+      if (fromEnv !== undefined) line += `, overrides ${env}`;
     } else if (fromEnv !== undefined) {
       line = `${show(fromEnv)}, from ${env}`;
     } else {
@@ -140,24 +144,24 @@ async function main(args: string[]): Promise<number> {
       logger.log(`Image files: ${counted(status.files)}`);
       logger.log(`Converted versions: ${counted(status.derivatives)}`);
     } else if (parsed.command === 'storage migrate') {
-      logger.log(`Moving all image data to: ${driver}`);
+      logger.log(`Moving image files to ${driver}`);
       const result = await maintenance.migrate();
       logger.log(
-        `Done, moved ${result.moved} files (${formatBytes(
+        `Moved ${countLabel(result.moved, 'file')} (${formatBytes(
           result.movedBytes,
-        )}) and dropped ${result.droppedDerivatives} converted versions`,
+        )}) and discarded ${countLabel(result.droppedDerivatives, 'cached conversion')}`,
       );
       if (result.failed > 0) {
         logger.error(
-          `${result.failed} files could not be moved, see the errors above. Running this again retries them.`,
+          `Could not move ${countLabel(result.failed, 'file')}. Check the errors above and rerun the command to retry.`,
         );
         return 1;
       }
       if (storages.writeTarget !== null && result.moved > 0) {
         logger.log(
-          'Postgres only gives the freed up space back to the system after a ' +
+          'To reclaim disk space after moving files out of Postgres, you can run ' +
             '"VACUUM FULL e_image_file_backend, e_image_derivative_backend;" ' +
-            '(which locks those tables while it runs)',
+            'This locks both tables until the command finishes.',
         );
       }
     } else if (parsed.command === 'storage gc') {
@@ -171,9 +175,9 @@ async function main(args: string[]): Promise<number> {
         minAgeSeconds === undefined ? undefined : minAgeSeconds * 1000,
       );
       logger.log(
-        `${dryRun ? 'Would delete' : 'Deleted'} ${result.orphanedObjects} unused files` +
+        `${dryRun ? 'Would delete' : 'Deleted'} ${countLabel(result.orphanedObjects, 'unused file')}` +
           (result.orphanedImages > 0
-            ? `, including everything of ${result.orphanedImages} deleted images`
+            ? `, including files from ${countLabel(result.orphanedImages, 'deleted image')}`
             : ''),
       );
     } else if (parsed.command === 'images delete-orphaned') {
@@ -186,7 +190,7 @@ async function main(args: string[]): Promise<number> {
         }
         const total = [...orphaned.values()].reduce((a, b) => a + b, 0);
         logger.log(
-          `Would delete ${total} images of ${orphaned.size} users that no longer exist`,
+          `Would delete ${countLabel(total, 'image')} from ${countLabel(orphaned.size, 'deleted account')}`,
         );
       } else {
         const deleted = await images.deleteOrphaned();
@@ -194,7 +198,9 @@ async function main(args: string[]): Promise<number> {
           logger.error(deleted.getReason(), deleted.getDebugMessage());
           return 1;
         }
-        logger.log(`Deleted ${deleted} images of users that no longer exist`);
+        logger.log(
+          `Deleted ${countLabel(deleted, 'image')} from deleted accounts`,
+        );
       }
     }
     return 0;

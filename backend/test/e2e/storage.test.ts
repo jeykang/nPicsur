@@ -435,7 +435,7 @@ describe('image storage', () => {
     const dryRun = await cli(['images', 'delete-orphaned', '--dry-run']);
     expect(dryRun.code, dryRun.output).toBe(0);
     expect(dryRun.output).toContain(
-      'Would delete 1 images of 1 users that no longer exist',
+      'Would delete 1 image from 1 deleted account',
     );
     expect((await Client.guest().get(`/i/${id}.png`)).status).toBe(200);
 
@@ -447,7 +447,7 @@ describe('image storage', () => {
 
     const run = await cli(['images', 'delete-orphaned']);
     expect(run.code, run.output).toBe(0);
-    expect(run.output).toContain('Deleted 1 images');
+    expect(run.output).toContain('Deleted 1 image from deleted accounts');
     expectFailure(await Client.guest().get(`/i/meta/${id}`), 404, 'notfound');
     expect(await fileRows(id)).toEqual([]);
     expect(await derivativeRows(id)).toEqual([]);
@@ -579,7 +579,7 @@ describe('image storage', () => {
       const again = await cli(['storage', 'migrate'], {
         PICSUR_STORAGE_DRIVER: 's3',
       });
-      expect(again.output).toContain('moved 0 files');
+      expect(again.output).toContain('Moved 0 files');
     });
 
     it('cleans up objects that no image uses', async () => {

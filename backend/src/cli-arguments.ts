@@ -4,26 +4,27 @@ import { Fail, Failable, FT } from 'picsur-shared/dist/types/failable';
 export const CliUsage = `Usage: node dist/cli.js <command>
 
 Commands:
-  storage status          Show image storage locations and usage
-  storage migrate         Move images to the configured storage destination.
-                          Uses saved settings or PICSUR_STORAGE_DRIVER.
+  storage status          Count image files and cached conversions by location.
+  storage migrate         Move image files to the configured destination.
+                          Saved settings override PICSUR_STORAGE_DRIVER.
+                          Apply pending server changes first. Only one move
+                          can run at a time. Rerun to resume a stopped move.
                           Discarded conversions are recreated on demand.
-                          Safe to run while Picsur is active.
   storage gc [--dry-run] [--min-age <seconds>]
-                          Delete unused files from the bucket and directory.
-                          Skips files under an hour old to protect uploads
-                          in progress; --min-age changes this cutoff.
+                          Delete unused files in the bucket and directory.
+                          Use --dry-run to preview deletions. Files less than
+                          an hour old are skipped unless you set --min-age.
   images delete-orphaned [--dry-run]
-                          Delete images left by users deleted in Picsur 0.5.
-                          Newer versions delete images with their owner.
-  settings list           Show settings and their sources, in priority order:
-                          saved value, environment variable, default.
+                          Delete images whose owners no longer exist.
+                          Use --dry-run to count them without deleting.
+  settings list           Show the source of each setting. Saved values take
+                          precedence over environment variables and defaults.
   settings reset <setting>...
                           Clear saved values to restore environment values
                           or defaults. Accepts names such as password_login
                           or PICSUR_PASSWORD_LOGIN. Restart Picsur to apply.
 
-Add --help to any of these to show this instead of running it.
+Add --help to display this help without running the command.
 `;
 
 export type CliCommand =
@@ -75,7 +76,10 @@ export function ParseCliArguments(args: string[]): Failable<CliCommand> {
         if (values.help) return { command: 'help' };
         const minAge = values['min-age'];
         if (minAge !== undefined && !/^\d+$/.test(minAge)) {
-          return Fail(FT.UsrValidation, '--min-age is a number of seconds');
+          return Fail(
+            FT.UsrValidation,
+            'Enter --min-age as a whole number of seconds, 0 or greater',
+          );
         }
         return {
           command,
@@ -92,7 +96,10 @@ export function ParseCliArguments(args: string[]): Failable<CliCommand> {
         const { values, positionals } = read({}, true);
         if (values.help) return { command: 'help' };
         if (positionals.length === 0) {
-          return Fail(FT.UsrValidation, 'Say which settings to reset');
+          return Fail(
+            FT.UsrValidation,
+            'Specify at least one setting to reset',
+          );
         }
         return { command, names: positionals };
       }

@@ -18,6 +18,7 @@ import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { EasyThrottle } from '../../../decorators/easy-throttle.decorator.js';
 import {
   GetPermissions,
+  LoginOnly,
   RequiredPermissions,
 } from '../../../decorators/permissions.decorator.js';
 import { Returns } from '../../../decorators/returns.decorator.js';
@@ -58,6 +59,7 @@ export class UserAdminController {
 
   @Post('create')
   @Returns(UserCreateResponse)
+  @LoginOnly('create users')
   @EasyThrottle(10)
   async register(
     @Body() create: UserCreateRequest,
@@ -104,6 +106,7 @@ export class UserAdminController {
 
   @Post('update')
   @Returns(UserUpdateResponse)
+  @LoginOnly('change users')
   @EasyThrottle(20)
   async setPermissions(
     @Body() body: UserUpdateRequest,

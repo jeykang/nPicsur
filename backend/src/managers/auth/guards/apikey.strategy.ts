@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
+import type { IncomingHttpHeaders } from 'node:http';
 import { Strategy } from 'passport-strategy';
 import { EUser } from 'picsur-shared/dist/entities/user.entity';
 import { HasFailed } from 'picsur-shared/dist/types/failable';
@@ -10,7 +11,13 @@ import {
   toSessionUser,
 } from '../../../models/transformers/user.transformer.js';
 
-export const ApiKeyPrefix = 'Api-Key ';
+const ApiKeyPrefix = 'Api-Key ';
+
+// Whether a request is made with an api key, instead of by someone who is
+// logged in
+export function UsesApiKey(req: { headers: IncomingHttpHeaders }): boolean {
+  return req.headers.authorization?.startsWith(ApiKeyPrefix) ?? false;
+}
 
 // Authenticates requests with an "Authorization: Api-Key <key>" header
 class ApiKeyPassportStrategy extends Strategy {

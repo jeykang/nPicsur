@@ -11,7 +11,10 @@ import {
 } from 'picsur-shared/dist/dto/api/server.dto';
 import { ThrowIfFailed } from 'picsur-shared/dist/types/failable';
 import { EasyThrottle } from '../../../decorators/easy-throttle.decorator.js';
-import { RequiredPermissions } from '../../../decorators/permissions.decorator.js';
+import {
+  LoginOnly,
+  RequiredPermissions,
+} from '../../../decorators/permissions.decorator.js';
 import { ReqUserID } from '../../../decorators/request-user.decorator.js';
 import { Returns } from '../../../decorators/returns.decorator.js';
 import { ServerSettingsService } from '../../../managers/server/server-settings.service.js';
@@ -36,6 +39,8 @@ export class ServerController {
 
   @Post('settings')
   @Returns(ServerSettingsResponse)
+  // These include who can log in, and with which provider
+  @LoginOnly('change the server settings')
   @EasyThrottle(20)
   async updateSettings(
     @ReqUserID() userId: string,

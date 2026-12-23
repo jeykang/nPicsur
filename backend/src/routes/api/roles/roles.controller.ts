@@ -17,6 +17,7 @@ import { UserDbService } from '../../../collections/user-db/user-db.service.js';
 import { EasyThrottle } from '../../../decorators/easy-throttle.decorator.js';
 import {
   GetPermissions,
+  LoginOnly,
   RequiredPermissions,
 } from '../../../decorators/permissions.decorator.js';
 import { Returns } from '../../../decorators/returns.decorator.js';
@@ -65,6 +66,8 @@ export class RolesController {
 
   @Post('update')
   @Returns(RoleUpdateResponse)
+  // Guests and other users can be given permissions with this
+  @LoginOnly('change roles')
   @EasyThrottle(20)
   async updateRole(
     @Body() body: RoleUpdateRequest,

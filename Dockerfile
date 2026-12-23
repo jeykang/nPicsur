@@ -9,32 +9,50 @@
 # Dependabot proposes newer ones and changes all three lines at once, see
 # Dependencies in CONTRIBUTING.md.
 
-# libvips is built from source, because the version bundled with sharp can
-# not read HEIC (iPhone photos), JPEG XL or JPEG 2000. Only the formats Picsur
-# supports are enabled, loaders for things like PDF, SVG or ImageMagick are
-# left out entirely.
+# libvips is built from source, so that only the formats Picsur supports are
+# enabled. Loaders for things like PDF, SVG or ImageMagick are left out
+# entirely.
 ARG VIPS_VERSION=8.18.8
 ARG VIPS_SHA256=7871fc98498d90879d866b7de46cb52209dc859de7662dd6f596e7b0ff95014b
+
+# So is zlib-ng, which takes the place of zlib. PNG screenshots take up to twice
+# as long to convert with zlib, and Alpine only has zlib-ng as a library of its
+# own, that nothing else uses.
+ARG ZLIB_NG_VERSION=2.3.3
+ARG ZLIB_NG_SHA256=f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1
 
 # ------------------------------------------------------------------------------
 FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS vips
 ARG VIPS_VERSION
 ARG VIPS_SHA256
+ARG ZLIB_NG_VERSION
+ARG ZLIB_NG_SHA256
 
 RUN apk add --no-cache \
-      build-base meson pkgconf \
-      glib-dev expat-dev zlib-dev \
+      build-base cmake meson pkgconf \
+      glib-dev expat-dev \
       libjpeg-turbo-dev libpng-dev libspng-dev libwebp-dev tiff-dev \
       libheif-dev libjxl-dev openjpeg-dev cgif-dev \
       libexif-dev lcms2-dev libimagequant-dev highway-dev
 
 WORKDIR /build
+# Libraries in /usr/local/lib are used before those of Alpine
+RUN wget -q "https://github.com/zlib-ng/zlib-ng/archive/${ZLIB_NG_VERSION}/zlib-ng-${ZLIB_NG_VERSION}.tar.gz" \
+ && echo "${ZLIB_NG_SHA256}  zlib-ng-${ZLIB_NG_VERSION}.tar.gz" | sha256sum -c - \
+ && tar -xf "zlib-ng-${ZLIB_NG_VERSION}.tar.gz" \
+ && cd "zlib-ng-${ZLIB_NG_VERSION}" \
+ && cmake -B build -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
+      -DZLIB_COMPAT=ON -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF \
+ && cmake --build build --parallel \
+ && cmake --install build
+
 RUN wget -q "https://github.com/libvips/libvips/releases/download/v${VIPS_VERSION}/vips-${VIPS_VERSION}.tar.xz" \
  && echo "${VIPS_SHA256}  vips-${VIPS_VERSION}.tar.xz" | sha256sum -c - \
  && tar -xf "vips-${VIPS_VERSION}.tar.xz" \
  && cd "vips-${VIPS_VERSION}" \
  && meson setup build --prefix=/usr/local --libdir=lib --buildtype=release \
-      -Ddeprecated=false -Dexamples=false -Dcplusplus=true \
+      -Ddeprecated=false -Dexamples=false -Dcplusplus=false \
       -Dmodules=disabled -Dintrospection=disabled \
       -Djpeg=enabled -Dpng=enabled -Dspng=enabled -Dwebp=enabled \
       -Dtiff=enabled -Dheif=enabled -Djpeg-xl=enabled -Dopenjpeg=enabled \
@@ -51,18 +69,38 @@ RUN wget -q "https://github.com/libvips/libvips/releases/download/v${VIPS_VERSIO
  && rm -rf /build
 
 # ------------------------------------------------------------------------------
-# The JavaScript does not depend on the platform, so it is built once on the
-# build machine instead of under emulation for every platform.
-FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS build
+# The image worker, linked to the libvips from above
+FROM vips AS worker
+
+RUN apk add --no-cache cargo
+WORKDIR /picsur/worker
+
+COPY worker ./
+RUN cargo build --release --locked
+
+# ------------------------------------------------------------------------------
+# The JavaScript does not depend on the platform, and neither does anything it
+# needs. So it is built once on the build machine, instead of under emulation
+# for every platform.
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS packages
 
 RUN corepack enable
 WORKDIR /picsur
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY patches patches
 COPY shared/package.json shared/
 COPY frontend/package.json frontend/
 COPY backend/package.json backend/
+
+# ------------------------------------------------------------------------------
+# Production dependencies
+FROM packages AS deps
+
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+
+# ------------------------------------------------------------------------------
+FROM packages AS build
+
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
 COPY tsconfig.base.json ./
@@ -75,46 +113,22 @@ RUN pnpm --filter picsur-shared build \
  && pnpm --filter picsur-backend build
 
 # ------------------------------------------------------------------------------
-# Production dependencies, with sharp compiled against the libvips from above
-FROM vips AS deps
-
-# Native addons are compiled against the headers that come with Node, instead
-# of downloading them
-ENV npm_config_nodedir=/usr/local
-RUN apk add --no-cache python3 \
- && npm install -g node-gyp@12 node-addon-api@8 \
- && corepack enable
-WORKDIR /picsur
-
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY patches patches
-COPY shared/package.json shared/
-COPY frontend/package.json frontend/
-COPY backend/package.json backend/
-RUN pnpm install --frozen-lockfile --prod
-
-# The prebuilt sharp and libvips that come with the install are not used
-RUN cd backend/node_modules/sharp \
- && NODE_PATH="$(npm root -g)" SHARP_FORCE_GLOBAL_LIBVIPS=1 node install/build.js \
- && rm -rf src/build/Release/obj.target src/build/Release/.deps \
- && rm -rf /picsur/node_modules/.pnpm/@img+sharp-*
-
-# ------------------------------------------------------------------------------
 FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0
 
 COPY --from=vips /usr/local/lib/ /usr/local/lib/
+COPY --from=worker /picsur/worker/target/release/picsur-worker /picsur/worker/target/release/
 COPY --from=deps --chown=root:root /picsur /picsur
 COPY --from=build /picsur/shared/dist /picsur/shared/dist
 COPY --from=build /picsur/backend/dist /picsur/backend/dist
 COPY --from=build /picsur/frontend/dist /picsur/frontend/dist
 COPY branding /picsur/branding
 
-# Install exactly the shared libraries that libvips and the native addons link
-# against, plus tini to forward signals and reap the image worker processes.
+# Install exactly the shared libraries that libvips and the image worker link
+# against, plus tini to forward signals and reap the worker processes.
 # Alpine splits libheif's codecs into plugins and only installs the decoders
 # by default, the AV1 encoder is needed to write AVIF and HEIF.
 RUN apk add --no-cache --virtual .scan pax-utils \
- && runDeps="$(scanelf --needed --nobanner --format '%n#p' --recursive /usr/local/lib /picsur/node_modules \
+ && runDeps="$(scanelf --needed --nobanner --format '%n#p' --recursive /usr/local/lib /picsur/worker \
       | tr ',' '\n' | sort -u \
       | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }')" \
  && apk add --no-cache $runDeps libheif-aom tini \
@@ -123,25 +137,30 @@ RUN apk add --no-cache --virtual .scan pax-utils \
 # Fail the build, rather than publish an image that can not handle one of the
 # formats Picsur supports
 RUN --mount=type=bind,source=backend/test/e2e/fixtures/hevc.heic,target=/tmp/hevc.heic \
-    node <<'EOF'
-const sharp = require('/picsur/backend/node_modules/sharp');
-(async () => {
-  const image = sharp({
-    create: { width: 16, height: 16, channels: 3, background: '#ff8000' },
-  });
-  for (const format of ['jpeg', 'png', 'webp', 'tiff', 'gif', 'avif', 'jxl', 'jp2']) {
-    const data = await image.clone().toFormat(format).toBuffer();
-    const { info } = await sharp(data).raw().toBuffer({ resolveWithObject: true });
-    if (info.width !== 16) throw new Error(`Could not read back ${format}`);
+    node --input-type=module <<'EOF'
+import { readFile } from 'node:fs/promises';
+import { ImageWorkerPool } from '/picsur/backend/dist/workers/image-worker.pool.js';
+
+const pool = new ImageWorkerPool();
+async function convert(image, from, to) {
+  const limits = { time: 60_000, memory: 1024 };
+  const result = await pool.convert(image, { from, to, options: {} }, limits);
+  if (!Buffer.isBuffer(result)) {
+    throw new Error(`${from} to ${to}: ${result.getDebugMessage()}`);
   }
-  // Photos from phones are HEIC, which libheif reads with the libde265 plugin
-  const { info } = await sharp('/tmp/hevc.heic').raw().toBuffer({ resolveWithObject: true });
-  if (info.width !== 64) throw new Error('Could not read HEIC');
-  console.log(`libvips ${sharp.versions.vips} handles every format`);
-})().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+  return result;
+}
+
+// Photos from phones are HEIC, which libheif reads with the libde265 plugin
+const photo = await readFile('/tmp/hevc.heic');
+const png = await convert(photo, 'image:heif', 'image:png');
+for (const format of ['jpeg', 'png', 'webp', 'tiff', 'gif', 'avif', 'heif', 'jxl', 'jp2']) {
+  const type = format === 'gif' ? 'anim:gif' : `image:${format}`;
+  const image = await convert(png, 'image:png', type);
+  const pixels = await convert(image, type, 'image:qoi');
+  if (pixels.readUInt32BE(4) !== 64) throw new Error(`Could not read back ${format}`);
+}
+console.log('The image worker handles every format');
 EOF
 
 ENV NODE_ENV=production \

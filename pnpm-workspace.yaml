@@ -10,7 +10,6 @@ onlyBuiltDependencies:
   - lmdb
   - msgpackr-extract
   - nice-napi
-  - posix.js
   - sharp
 
 overrides:
@@ -27,9 +26,3 @@ packageExtensions:
   '@nestjs/platform-fastify@12':
     peerDependencies:
       rxjs: ^7.1.0
-
-# Fixes for dependencies that are no longer maintained
-patchedDependencies:
-  # Memory limits above 2 GB were cut down to 32 bits, which could turn them
-  # off, or make them smaller than what a worker needs to start
-  posix.js@0.1.2: patches/posix.js@0.1.2.patch

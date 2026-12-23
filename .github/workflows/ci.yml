@@ -79,6 +79,15 @@ jobs:
       - run: pnpm --filter picsur-backend build
       - run: pnpm --filter picsur-backend typecheck:test
       - run: pnpm --filter picsur-backend test:unit
+      - name: Check the image worker
+        # Warnings of Clippy do not fail this, as new versions of Rust bring new
+        # ones. What must not be there is denied in worker/Cargo.toml.
+        working-directory: worker
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets
+          cargo test --locked
+      - run: pnpm build:worker
       - name: End-to-end tests
         run: pnpm --filter picsur-backend test:e2e
         env:

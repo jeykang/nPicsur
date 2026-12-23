@@ -9,6 +9,8 @@ export default defineConfig(
     '**/dist/',
     // Angular's build cache
     'frontend/.angular/',
+    // What cargo builds, its documentation comes with scripts
+    'worker/target/',
     // Kept out of the build on purpose
     '**/*.exclude.*',
   ]),

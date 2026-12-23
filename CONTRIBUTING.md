@@ -13,7 +13,16 @@ pnpm --filter picsur-shared build
 pnpm --filter picsur-backend build
 pnpm --filter picsur-backend typecheck:test
 pnpm --filter picsur-backend test:unit
+pnpm build:worker
 pnpm --filter picsur-backend test:e2e
+```
+
+For changes to the image worker, also run these in `worker`:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets
+cargo test
 ```
 
 Use `pnpm format` and `pnpm lint` to apply formatting and lint fixes.
@@ -26,7 +35,7 @@ Contributions use the project’s [AGPL-3.0 license](LICENSE).
 
 ## Dependencies
 
-[Dependabot](.github/dependabot.yml) checks npm packages, GitHub Actions, and the Dockerfile’s Node image weekly. Security updates are proposed as soon as GitHub reports them. CI checks every update.
+[Dependabot](.github/dependabot.yml) checks npm packages, Rust crates, GitHub Actions, and the Dockerfile’s Node image weekly. Security updates are proposed as soon as GitHub reports them. CI checks every update.
 
 Minor and patch npm updates share one pull request; security fixes share another. Major updates get separate pull requests on the next weekly run after the minor and patch update is merged. NestJS updates stay in their own group because its packages must stay compatible.
 
@@ -38,6 +47,7 @@ Update these manually:
 - **Node major versions:** update `.nvmrc`, `@types/node`, and all three `FROM` lines in the Dockerfile.
 - **Alpine:** change the Node image tag (such as `-alpine3.24`) and digest in all three `FROM` lines. Find the digest with `docker buildx imagetools inspect node:<tag>`.
 - **libvips:** update `VIPS_VERSION` and set `VIPS_SHA256` to the release archive’s `sha256sum` (`vips-<version>.tar.xz`).
+- **zlib-ng:** update `ZLIB_NG_VERSION` and set `ZLIB_NG_SHA256` to the `sha256sum` of the archive the Dockerfile downloads.
 
 ### Known vulnerabilities
 

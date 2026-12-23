@@ -5,6 +5,7 @@
 **/node_modules
 **/dist
 **/.angular
+worker/target
 **/*.log
 backend/test/e2e/.output
 support
